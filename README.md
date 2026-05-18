@@ -20,13 +20,14 @@ Automatically processes customer emails for balance enquiries, credit card usage
 ```
 ├── agents/           # Agent implementations
 ├── apis/             # Mock FastAPI banking APIs + HTTP client
+├── config/           # settings.yaml
+├── docs/             # Architecture & API docs
+├── logs/             # Added .gitkeep which will keep the logs
 ├── models/           # Pydantic schemas
 ├── prompts/          # LLM prompt templates
 ├── workflows/        # LangGraph orchestrator + LLM service
 ├── utils/            # Config, logging, masking
 ├── tests/            # Pytest + sample emails
-├── config/           # settings.yaml
-├── docs/             # Architecture & API docs
 ├── main.py           # CLI entry point
 └── requirements.txt
 ```

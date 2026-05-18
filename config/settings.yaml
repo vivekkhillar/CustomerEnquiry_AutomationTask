@@ -1,0 +1,22 @@
+llm:
+  provider: ollama
+  model: llama3
+  base_url: http://localhost:11434
+  temprature: 0.2
+  fallback_to_rules: true
+
+apis:
+  base_url: http://127.0.0.1:8000
+  timout_seconds: 10
+
+logging:
+  level: INFO
+  log_dir: logs
+  audit_file: audit.log
+  app_file: app.log
+
+email:
+  mask_account_digits: 4
+  mask_card_digits: 4
+  
+
