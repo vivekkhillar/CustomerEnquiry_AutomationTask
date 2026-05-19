@@ -1,4 +1,3 @@
-from nt import read
 import os
 from pathlib import Path
 from typing import Any
@@ -25,6 +24,15 @@ def load_settings(path:Path | None =  None) -> dict[str,Any]:
     settings["llm"]["base_url"] = os.getenv("OLLAMA_BASE_URL" , settings["llm"]["base_url"])
     settings["apis"]["base_url"] = os.getenv("BANKING_API_BASE_URL" , settings["apis"]["base_url"])
     settings["logging"]["level"] = os.getenv("LOG_LEVEL" , settings["logging"]["level"])
+ 
+    if "gmail" not in settings:
+        settings["gmail"] = {}
+    settings["gmail"]["address"] = os.getenv("GMAIL_ADDRESS", settings["gmail"].get("address", ""))
+    settings["gmail"]["app_password"] = os.getenv(
+        "GMAIL_APP_PASSWORD", settings["gmail"].get("app_password", "")
+    )
+    enabled = os.getenv("GMAIL_ENABLED", str(settings["gmail"].get("enabled", False)))
+    settings["gmail"]["enabled"] = enabled.lower() in ("1", "true", "yes")
 
     return settings
 
