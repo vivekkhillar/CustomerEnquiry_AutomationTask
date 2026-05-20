@@ -38,9 +38,10 @@ _INTENT_ALIASES = {
 }
 
 
+# LangChain + Ollama wrapper; falls back to regex/keyword rules when Ollama is offline.
 class LLMService:
-    """LangChain ChatOllama wrapper with rule-based fallback."""
 
+    # Load LLM config from settings and initialize Ollama or rule-only mode.
     def __init__(self, settings: dict[str, Any]):
         llm_cfg = settings.get("llm", {})
         self.model = llm_cfg.get("model", "llama3")
@@ -52,9 +53,9 @@ class LLMService:
         self._fallback_logged = False
         self._init_langchain(llm_cfg.get("provider", "ollama"))
 
+    # Return True if Ollama HTTP API (/api/tags) is reachable at base_url.
     @staticmethod
     def check_ollama_server(base_url: str, timeout: float = 2.0) -> bool:
-        """Return True if Ollama HTTP API is reachable."""
         try:
             import httpx
 
@@ -64,8 +65,8 @@ class LLMService:
         except Exception:
             return False
 
+    # Create LangChain ChatOllama (langchain-ollama preferred, community fallback).
     def _create_chat_model(self):
-        """Prefer langchain-ollama (non-deprecated); fall back to community."""
         try:
             from langchain_ollama import ChatOllama
 
@@ -83,6 +84,7 @@ class LLMService:
                 temperature=self.temperature,
             )
 
+    # Connect to Ollama and set up ChatOllama; skip if server is down.
     def _init_langchain(self, provider: str) -> None:
         if provider != "ollama":
             logger.warning("Provider %s not supported; using rules only", provider)
@@ -104,20 +106,23 @@ class LLMService:
             logger.warning("Could not initialize ChatOllama: %s", exc)
             self._chat = None
 
+    # True when Ollama is running and ChatOllama model is ready for inference.
     @property
     def llm_available(self) -> bool:
-        """True only when Ollama server is up and chat model initialized."""
         return self._ollama_server_up and self._chat is not None
 
+    # Log rule-based fallback message once per service instance (avoid spam).
     def _log_fallback_once(self) -> None:
         if not self._fallback_logged:
             logger.info("Using rule-based NLP fallback for this request")
             self._fallback_logged = True
 
+    # Read a prompt template from prompts/ and fill in placeholders.
     def _load_prompt(self, filename: str, **kwargs: str) -> str:
         template = (PROMPTS_DIR / filename).read_text(encoding="utf-8")
         return template.format(**kwargs)
 
+    # Send prompt to LLM and return plain-text response, or None on failure.
     def _invoke_text(self, prompt: str) -> str | None:
         if not self.llm_available:
             return None
@@ -130,6 +135,7 @@ class LLMService:
             self._ollama_server_up = False
             return None
 
+    # Invoke LLM and parse first JSON object from the response text.
     def _invoke_json(self, prompt: str) -> dict[str, Any] | None:
         text = self._invoke_text(prompt)
         if not text:
@@ -147,6 +153,7 @@ class LLMService:
     # Email understanding
     # -------------------------------------------------------------------------
 
+    # Summarize email (LLM or truncated cleaned text) for downstream agents.
     def understand_email(self, subject: str, body: str, cleaned: str) -> EmailUnderstanding:
         summary = cleaned[:200] + ("..." if len(cleaned) > 200 else "")
         if self._chat:
@@ -161,8 +168,8 @@ class LLMService:
     # Intent classification + entity extraction
     # -------------------------------------------------------------------------
 
+    # Detect one or more intents and entities; returns (requests, summary).
     def classify_intents(self, email_text: str) -> tuple[list[ExtractedRequest], str]:
-        """Returns (extracted_requests, summary)."""
         prompt = self._load_prompt("intent_classification.txt", email_text=email_text)
         data = self._invoke_json(prompt)
         if data and "intents" in data:
@@ -182,6 +189,7 @@ class LLMService:
     # Sentiment analysis
     # -------------------------------------------------------------------------
 
+    # Classify customer tone (neutral/positive/negative/urgent) and escalation flag.
     def analyze_sentiment(self, email_text: str) -> SentimentResult:
         prompt = self._load_prompt("sentiment_analysis.txt", email_text=email_text)
         data = self._invoke_json(prompt)
@@ -205,6 +213,7 @@ class LLMService:
     # Response generation
     # -------------------------------------------------------------------------
 
+    # Draft customer reply email via LLM using API results and validation failures.
     def generate_response(
         self,
         summary: str,
@@ -227,6 +236,7 @@ class LLMService:
     # Parsing helpers
     # -------------------------------------------------------------------------
 
+    # Convert LLM JSON intent list into validated ExtractedRequest objects.
     @staticmethod
     def _parse_intents(raw: list[dict]) -> list[ExtractedRequest]:
         results: list[ExtractedRequest] = []
@@ -245,6 +255,7 @@ class LLMService:
             )
         return results
 
+    # Detect intents via keywords and regex when Ollama is unavailable.
     @staticmethod
     def _rule_based_intents(text: str) -> list[ExtractedRequest]:
         text_lower = text.lower()
@@ -310,6 +321,7 @@ class LLMService:
             requests.append(ExtractedRequest(intent=IntentType.UNKNOWN, confidence=0.3))
         return requests
 
+    # Classify sentiment via keyword lists when Ollama is unavailable.
     @staticmethod
     def _rule_based_sentiment(text: str) -> SentimentResult:
         text_lower = text.lower()

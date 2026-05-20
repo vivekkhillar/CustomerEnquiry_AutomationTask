@@ -22,8 +22,8 @@ import httpx
 from utils.config_loader import load_settings
 
 
+# Exercise all mock banking endpoints via in-process FastAPI TestClient.
 def run_with_test_client() -> None:
-    """Call FastAPI app in-process (TestClient)."""
     from fastapi.testclient import TestClient
 
     from apis.mock_banking import app
@@ -31,6 +31,7 @@ def run_with_test_client() -> None:
     client = TestClient(app)
     print("Mode: in-process TestClient (uvicorn not required)\n")
 
+    # Send one HTTP request to the in-process app and print JSON response.
     def request(method: str, path: str, payload: dict | None = None):
         if method == "GET":
             response = client.get(path)
@@ -66,11 +67,12 @@ def run_with_test_client() -> None:
     request("POST", "/api/v1/customer/report", {"account_number": "1234567890"})
 
 
+# Exercise all mock banking endpoints against a running uvicorn server.
 def run_with_live_server(base_url: str) -> None:
-    """Call APIs via HTTP (uvicorn must be running)."""
     base = base_url.rstrip("/")
     print(f"Mode: live HTTP -> {base}\n")
 
+    # POST JSON to live server and print status + response body.
     def post(path: str, payload: dict) -> None:
         response = httpx.post(f"{base}{path}", json=payload, timeout=10.0)
         print(f"\nPOST {path} -> {response.status_code}")
@@ -95,6 +97,7 @@ def run_with_live_server(base_url: str) -> None:
     post("/api/v1/customer/report", {"account_number": "1234567890"})
 
 
+# Entry point: test APIs in-process or via --live HTTP mode (Step 4).
 def main() -> None:
     parser = argparse.ArgumentParser(description="Test mock banking APIs")
     parser.add_argument(

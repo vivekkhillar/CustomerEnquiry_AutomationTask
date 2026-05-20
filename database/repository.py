@@ -15,14 +15,17 @@ from sqlalchemy.orm import Session, joinedload
 from database.models import Account, Card, CardTransaction, Customer, Statement
 
 
+# Strip whitespace from account number before DB lookup.
 def normalize_account(account_number: str) -> str:
     return account_number.strip()
 
 
+# Normalize card number: strip spaces and uppercase for consistent matching.
 def normalize_card(card_number: str) -> str:
     return card_number.strip().replace(" ", "").upper()
 
 
+# Convert SQLAlchemy Decimal columns to float for JSON API responses.
 def _decimal_to_float(value: Decimal | float | int) -> float:
     return float(value)
 
@@ -32,6 +35,7 @@ def _decimal_to_float(value: Decimal | float | int) -> float:
 # ---------------------------------------------------------------------------
 
 
+# Check if account exists; return VALID/INVALID status and customer name.
 def validate_account(session: Session, account_number: str) -> dict[str, Any]:
     account_number = normalize_account(account_number)
     account = session.execute(
@@ -59,6 +63,7 @@ def validate_account(session: Session, account_number: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+# Check if card exists; return VALID/INVALID status and customer name.
 def validate_card(session: Session, card_number: str) -> dict[str, Any]:
     card_number = normalize_card(card_number)
     card = session.execute(
@@ -86,6 +91,7 @@ def validate_card(session: Session, card_number: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+# Fetch available balance and currency for a valid account number.
 def get_account_balance(session: Session, account_number: str) -> dict[str, Any] | None:
     account_number = normalize_account(account_number)
     account = session.execute(
@@ -110,6 +116,7 @@ def get_account_balance(session: Session, account_number: str) -> dict[str, Any]
 # ---------------------------------------------------------------------------
 
 
+# Fetch the most recent card transactions (newest first, capped by limit).
 def get_card_transactions(
     session: Session,
     card_number: str,
@@ -155,6 +162,7 @@ def get_card_transactions(
 # ---------------------------------------------------------------------------
 
 
+# Fetch bank statement metadata (reference, download URL) for account + period.
 def get_statement(
     session: Session,
     account_number: str,
@@ -189,10 +197,8 @@ def get_statement(
 # ---------------------------------------------------------------------------
 
 
+# Build full customer profile: account, cards, recent transactions, statements.
 def get_customer_report(session: Session, account_number: str) -> dict[str, Any] | None:
-    """
-    Full customer report: profile, account, all cards, recent transactions, statements.
-    """
     account_number = normalize_account(account_number)
 
     account = (
@@ -259,6 +265,7 @@ def get_customer_report(session: Session, account_number: str) -> dict[str, Any]
 # ---------------------------------------------------------------------------
 
 
+# Look up customer by email with linked accounts and card numbers.
 def get_customer_by_email(session: Session, email: str) -> dict[str, Any] | None:
     customer = (
         session.execute(

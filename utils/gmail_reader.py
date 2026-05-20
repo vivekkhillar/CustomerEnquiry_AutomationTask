@@ -10,8 +10,7 @@ from models.schemas import EmailInput
 
 logger = logging.getLogger(__name__)
 
-## Find out the headers of the Email processed
-
+# Decode MIME email header bytes into a readable Unicode string.
 def _decode_header(value: str | None) -> str:
   if not value:
       return ""
@@ -25,9 +24,7 @@ def _decode_header(value: str | None) -> str:
   return "".join(chunks)
 
 
-## Extract the plain subject body from the mail
-
-
+# Extract plain-text body from a multipart or single-part email message.
 def _extract_plain_body(msg: email.message.Message) -> str:
   if msg.is_multipart():
       for part in msg.walk():
@@ -44,14 +41,14 @@ def _extract_plain_body(msg: email.message.Message) -> str:
   return payload.decode(charset, errors="replace")
 
 
-## Check the email from which sender by checking the email contains from the config list
-
+# Return True if sender matches allowed_senders list (empty list = allow all).
 def _sender_allowed(sender: str, allowed: list[str]) -> bool:
   if not allowed:
       return True
   sender_lower = sender.lower()
   return any(a.lower() in sender_lower for a in allowed)
 
+# Connect to Gmail IMAP and report UNSEEN/ALL message counts (diagnostics).
 def diagnose_inbox(
     address: str,
     app_password: str,
@@ -60,7 +57,6 @@ def diagnose_inbox(
     folder: str = "INBOX",
     allowed_senders: Optional[list[str]] = None,
 ) -> dict:
-    """Connect to Gmail and report UNSEEN/ALL counts (before sender filter)."""
     allowed_senders = allowed_senders or []
     password = app_password.replace(" ", "")
     result = {
@@ -84,8 +80,7 @@ def diagnose_inbox(
     return result
 
 
-## Fetch the Email by IMAP where unread emails will be checked
-
+# Fetch emails from Gmail via IMAP; filter by unread flag and allowed senders.
 def fetch_emails(  address: str,
   app_password: str,
   imap_host: str = "imap.gmail.com",

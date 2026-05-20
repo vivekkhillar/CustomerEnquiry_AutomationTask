@@ -3,7 +3,7 @@ from logging.handlers import RotatingFileHandler
 from os import path
 from pathlib import Path
 
-# Make the logging for the real time which Function got called and print the logs in app.log
+# Configure root logger: console + rotating app.log for application messages.
 def setup_logging(log_dir:str = "logs" , level: str= "INFO") -> None:
     Path(log_dir).mkdir(parents=True, exist_ok=True)
     log_level = getattr(logging,level.upper(),logging.INFO)
@@ -22,7 +22,7 @@ def setup_logging(log_dir:str = "logs" , level: str= "INFO") -> None:
     root.addHandler(app_file)
 
 
-# Make the logging for the day which Function got called and print the logs in app.log
+# Return a dedicated audit logger writing to audit.log (agent/API decisions).
 def get_audit_logger(log_dir: str = "logs") -> logging.Logger:
   Path(log_dir).mkdir(parents=True, exist_ok=True)
   audit = logging.getLogger("audit")

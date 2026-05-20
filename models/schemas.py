@@ -1,4 +1,4 @@
-## This Schema handles all function inputs and outputs
+"""Pydantic models for pipeline inputs/outputs between agents and APIs."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
-# Identify the Intent
+# Supported customer request types detected from email content.
 class IntentType(str, Enum):
     BALANCE_INQUIRY = 'balance_enquiry'
     CARD_USAGE = 'card_usage'
@@ -15,7 +15,7 @@ class IntentType(str, Enum):
     UNKNOWN = 'unknown'
 
 
-# Identify the Sentiment of the Email
+# Customer email tone used for response wording and escalation.
 class SentimentType(str, Enum):
     NEUTRAL = 'neutral'
     POSITIVE = 'positive'
@@ -23,7 +23,7 @@ class SentimentType(str, Enum):
     URGENT = 'urgent'
 
 
-# Input : Incoming email
+# Raw incoming email from Gmail IMAP or sample JSON.
 class EmailInput(BaseModel):
     subject: str = ""
     body: str
@@ -31,8 +31,7 @@ class EmailInput(BaseModel):
     message_id: Optional[str] = None
 
 
-# --- One detected request inside an email --- 
-# A single email can produce the multiple extraced Request like (intent, usage, )
+# One detected banking request inside an email (multi-intent = multiple objects).
 class ExtractedRequest(BaseModel):
     intent: IntentType
     account_number: Optional[str] = None
@@ -42,21 +41,21 @@ class ExtractedRequest(BaseModel):
     confidence: float = 0.0
 
 
-# Email understanding output (Email Understanding Agent) 
+# Output of email understanding step: short summary + cleaned body text.
 class EmailUnderstanding(BaseModel):
     summary: str
     cleaned_body: str
     language: str = "en"
 
 
-# Sentiment output (Sentiment Analysis Agent)
+# Output of sentiment analysis: tone, escalation flag, and reasoning.
 class SentimentResult(BaseModel):
     sentiment: SentimentType
     is_escalation: bool = False
     reasoning: str = ""
 
 
-# Validation output (Validation Agent)
+# Result of validating an account or card number against core banking.
 class ValidationResult(BaseModel):
     entity_type: str
     value: str
@@ -64,20 +63,21 @@ class ValidationResult(BaseModel):
     customer_name: Optional[str] = None
     message: str = ""
 
-# Api planning & Execution 
+# Planned banking API call (endpoint, payload, parallel execution group).
 class APICallplan(BaseModel):
     api_name: str
     endpoint: str
     payload: dict[str,Any]
     parallel_group: int = 0
 
+# Result of one banking API call (success flag, response data, or error).
 class APIExecutionResult(BaseModel):
     api_name: str
     success: bool
     data: Optional[dict[str,Any]] = None
     error: Optional[str] = None
 
-# FinalOutput
+# Final pipeline output: intents, API results, response email, audit trail.
 class ProcessingResult(BaseModel):
     email_id: Optional[str] =None
     summary: str = ""

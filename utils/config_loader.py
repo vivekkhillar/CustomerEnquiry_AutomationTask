@@ -9,8 +9,8 @@ project_root = Path(__file__).resolve().parent.parent
 default_yaml_path = project_root / "config" / "settings.yaml"
 
 
+# Load .env from project root, or fall back to .env.example for local development.
 def _load_env_files() -> str:
-    """Load .env from project root; fall back to .env.example for local dev."""
     env_file = project_root / ".env"
     if env_file.exists():
         load_dotenv(env_file)
@@ -26,10 +26,12 @@ def _load_env_files() -> str:
 _loaded_env_from = _load_env_files()
 
 
+# Return which env file was loaded (.env path or fallback message).
 def get_env_source() -> str:
     return _loaded_env_from
 
 
+# Merge settings.yaml with environment variables (LLM, DB, Gmail, APIs).
 def load_settings(path: Path | None = None) -> dict[str, Any]:
     settings_path = path or default_yaml_path
     with open (settings_path, encoding = "utf-8") as f:

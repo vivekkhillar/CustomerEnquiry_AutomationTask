@@ -12,8 +12,8 @@ from models.schemas import APIExecutionResult, SentimentType, ValidationResult
 from utils.masking import mask_account, mask_card
 
 
+# Format a numeric amount using Indian lakh grouping (e.g. 125000 -> 1,25,000).
 def format_inr(amount: float) -> str:
-    """Format amount in Indian numbering (e.g. 125000 -> 1,25,000)."""
     n = int(round(amount))
     s = str(n)
     if len(s) <= 3:
@@ -27,6 +27,7 @@ def format_inr(amount: float) -> str:
     return ",".join(parts + [last_three])
 
 
+# Assemble the final customer reply email from API results and validation outcomes.
 def build_response_email(
     api_results: list[APIExecutionResult],
     validation_results: list[ValidationResult] | None = None,

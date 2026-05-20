@@ -44,6 +44,7 @@ SAMPLE_EMAILS = [
 ]
 
 
+# Test LLM service on sample emails: summary, intents, sentiment (Step 6).
 def main() -> None:
     settings = load_settings()
     base_url = settings["llm"]["base_url"]

@@ -18,12 +18,14 @@ from utils.config_loader import load_settings
 from utils.response_builder import build_response_email
 
 
+# Create in-process BankingAPIClient (no uvicorn) for Scenario 5 demo.
 def _make_client(settings: dict) -> BankingAPIClient:
     timeout = float(settings["apis"].get("timeout_seconds", 10))
     transport = ASGITransport(app=app)
     base = BankingAPIClient(settings["apis"]["base_url"], timeout)
 
     class InProcessClient(BankingAPIClient):
+        # Route API calls through ASGI transport for in-process testing.
         async def _post(self, path: str, payload: dict):
             from models.schemas import APIExecutionResult
 
@@ -44,6 +46,7 @@ def _make_client(settings: dict) -> BankingAPIClient:
     return InProcessClient(settings["apis"]["base_url"], timeout)
 
 
+# Demo Scenario 5: valid account balance + invalid card → partial response email.
 async def scenario_5_sample() -> None:
     settings = load_settings()
     client = _make_client(settings)
@@ -86,6 +89,7 @@ async def scenario_5_sample() -> None:
     print("=" * 60)
 
 
+# Entry point: print Section 12 sample response for partial validation failure.
 def main() -> None:
     try:
         asyncio.run(scenario_5_sample())

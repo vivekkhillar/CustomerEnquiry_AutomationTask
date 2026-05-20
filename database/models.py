@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from database.connection import Base
 
 
+# ORM: bank customer (name, email); owns accounts and cards.
 class Customer(Base):
     __tablename__ = "customers"
 
@@ -22,6 +23,7 @@ class Customer(Base):
     cards: Mapped[list["Card"]] = relationship(back_populates="customer")
 
 
+# ORM: savings/current account linked to a customer.
 class Account(Base):
     __tablename__ = "accounts"
 
@@ -35,6 +37,7 @@ class Account(Base):
     statements: Mapped[list["Statement"]] = relationship(back_populates="account")
 
 
+# ORM: credit card linked to a customer.
 class Card(Base):
     __tablename__ = "cards"
 
@@ -46,6 +49,7 @@ class Card(Base):
     transactions: Mapped[list["CardTransaction"]] = relationship(back_populates="card")
 
 
+# ORM: single credit card purchase/charge record.
 class CardTransaction(Base):
     __tablename__ = "card_transactions"
 
@@ -58,6 +62,7 @@ class CardTransaction(Base):
     card: Mapped["Card"] = relationship(back_populates="transactions")
 
 
+# ORM: bank statement metadata for an account and period.
 class Statement(Base):
     __tablename__ = "statements"
     __table_args__ = (UniqueConstraint("account_id", "period", name="uq_account_period"),)

@@ -18,6 +18,7 @@ from apis.client import BankingAPIClient
 from utils.config_loader import load_settings
 
 
+# Run validate, balance, transactions, statement, and report via API client.
 async def run_tests(client: BankingAPIClient) -> None:
     tests = [
         ("validate_account", client.validate_account("1234567890")),
@@ -41,6 +42,7 @@ async def run_tests(client: BankingAPIClient) -> None:
             print(f"error: {result.error}")
 
 
+# Build BankingAPIClient for live HTTP or in-process ASGI (no uvicorn needed).
 def make_client(live: bool) -> BankingAPIClient:
     settings = load_settings()
     timeout = float(settings["apis"].get("timeout_seconds", 10))
@@ -57,6 +59,7 @@ def make_client(live: bool) -> BankingAPIClient:
     transport = ASGITransport(app=app)
 
     class InProcessBankingClient(BankingAPIClient):
+        # Override POST to route through ASGI transport instead of real HTTP.
         async def _post(self, path: str, payload: dict) -> object:
             from models.schemas import APIExecutionResult
 
@@ -84,6 +87,7 @@ def make_client(live: bool) -> BankingAPIClient:
     return InProcessBankingClient(base_url, timeout)
 
 
+# Create client and run async API client tests (Step 5 verification).
 async def main_async(live: bool) -> None:
     if live:
         base = load_settings()["apis"]["base_url"]
@@ -102,6 +106,7 @@ async def main_async(live: bool) -> None:
     print("\nStep 5 API client OK")
 
 
+# Parse --live flag and run check_client tests.
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true", help="Use running uvicorn")

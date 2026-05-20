@@ -59,23 +59,27 @@ class CustomerReportRequest(BaseModel):
 # --- Endpoints (interview spec §4.6) ---
 
 
+# Health check endpoint for API availability monitoring.
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
 
+# REST: validate whether an account number exists in core banking data.
 @app.post("/api/v1/validate/account")
 def validate_account(req: AccountValidateRequest, db: Session = Depends(get_db)):
     logger.info("validate_account: %s", req.account_number)
     return repo.validate_account(db, req.account_number)
 
 
+# REST: validate whether a credit card number exists in core banking data.
 @app.post("/api/v1/validate/card")
 def validate_card(req: CardValidateRequest, db: Session = Depends(get_db)):
     logger.info("validate_card: %s", req.card_number)
     return repo.validate_card(db, req.card_number)
 
 
+# REST: return available balance for a valid account (404 if not found).
 @app.post("/api/v1/account/balance")
 def get_account_balance(req: BalanceRequest, db: Session = Depends(get_db)):
     logger.info("get_account_balance: %s", req.account_number)
@@ -85,6 +89,7 @@ def get_account_balance(req: BalanceRequest, db: Session = Depends(get_db)):
     return result
 
 
+# REST: return recent credit card transactions for a valid card.
 @app.post("/api/v1/card/transactions")
 def get_card_transactions(req: TransactionsRequest, db: Session = Depends(get_db)):
     logger.info("get_card_transactions: %s limit=%s", req.card_number, req.limit)
@@ -94,6 +99,7 @@ def get_card_transactions(req: TransactionsRequest, db: Session = Depends(get_db
     return result
 
 
+# REST: return statement reference and download URL for account + period.
 @app.post("/api/v1/account/statement")
 def get_statement(req: StatementRequest, db: Session = Depends(get_db)):
     logger.info("get_statement: %s period=%s", req.account_number, req.period)
@@ -109,6 +115,7 @@ def get_statement(req: StatementRequest, db: Session = Depends(get_db)):
 # --- Bonus: full customer report (uses repository from Step 3b) ---
 
 
+# REST: return full customer profile (bonus endpoint for detailed reports).
 @app.post("/api/v1/customer/report")
 def get_customer_report(req: CustomerReportRequest, db: Session = Depends(get_db)):
     logger.info("get_customer_report: %s", req.account_number)

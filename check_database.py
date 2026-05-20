@@ -17,8 +17,8 @@ from database.repository import (
 from utils.config_loader import load_settings
 
 
+# Verify PostgreSQL is reachable before running repository tests.
 def test_raw_connection(db_url: str) -> None:
-    """Fail fast with a clear message if Postgres is unreachable."""
     try:
         conn = psycopg2.connect(db_url)
         conn.close()
@@ -37,6 +37,7 @@ def test_raw_connection(db_url: str) -> None:
         sys.exit(1)
 
 
+# Run all repository functions against seed data (Step 3b verification).
 def main() -> None:
     settings = load_settings()
     db_url = settings["database"]["url"]
