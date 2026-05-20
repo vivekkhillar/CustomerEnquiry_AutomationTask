@@ -3,7 +3,7 @@
 This document tracks **what is built**, **how to run it**, and **what comes next**.  
 Use it as the single source of truth while building step by step.
 
-**Last updated:** Step 3 complete (config, models, utils, Gmail IMAP)
+**Last updated:** Step 3b complete (PostgreSQL + Docker + repository)
 
 ---
 
@@ -17,7 +17,7 @@ Build an AI-powered system that:
 4. Calls core banking APIs (mocked)
 5. Generates professional reply emails
 
-**Stack (planned):** Python, FastAPI, PostgreSQL, LLaMA 3 (Ollama), LangGraph agents
+**Stack:** Python · FastAPI · PostgreSQL · LLaMA 3 (Ollama) · LangGraph agents
 
 ---
 
@@ -25,11 +25,11 @@ Build an AI-powered system that:
 
 | Step | Topic | Status | Notes |
 |------|--------|--------|--------|
-| 1 | Base configuration | ✅ Done | Folders, `venv`, `requirements.txt`, `config/settings.yaml` |
-| 2 | Data models | ✅ Done | `models/schemas.py` — Pydantic types for pipeline |
+| 1 | Base configuration | ✅ Done | `config/`, `requirements.txt`, `.env`, `utils/config_loader.py` |
+| 2 | Data models | ✅ Done | `models/schemas.py` — Pydantic pipeline types |
 | 3 | Utilities + Gmail | ✅ Done | Preprocess, masking, logging, IMAP reader |
-| 3b | PostgreSQL (Docker) | ⏳ Planned | Customer data in DB — next optional step |
-| 4 | Mock banking APIs | ⏳ Not started | FastAPI + DB or in-memory data |
+| 3b | PostgreSQL (Docker) | ✅ Done | Docker Compose, seed data, `database/repository.py` |
+| 4 | Mock banking APIs | ⏳ **Next** | FastAPI routes → repository |
 | 5 | API HTTP client | ⏳ Not started | `apis/client.py` |
 | 6 | LLM service | ⏳ Not started | Ollama + rule fallback |
 | 7 | Prompts | ⏳ Not started | Intent, sentiment, response |
@@ -37,7 +37,7 @@ Build an AI-powered system that:
 | 9 | Orchestrator | ⏳ Not started | LangGraph workflow |
 | 10 | Main CLI + samples | ⏳ Not started | `main.py`, `tests/sample_emails.json` |
 | 11 | Tests | ⏳ Not started | Pytest for scenarios 1–5 |
-| 12 | Docs + Docker full stack | ⏳ Not started | Architecture, demo |
+| 12 | Docs + full demo | ⏳ Not started | Architecture, end-to-end |
 
 ---
 
@@ -47,19 +47,21 @@ Build an AI-powered system that:
 
 | File | Purpose |
 |------|---------|
-| `config/settings.yaml` | LLM, APIs, logging, email masking, Gmail IMAP settings |
-| `.env` | Secrets (Gmail App Password, API URLs) — **not committed** |
-| `.env.example` | Template for `.env` |
-| `utils/config_loader.py` | Loads YAML + overrides from environment variables |
+| `config/settings.yaml` | LLM, APIs, logging, Gmail, **database** (port 5433) |
+| `.env` | Secrets — **not committed** |
+| `.env.example` | Template including `DATABASE_URL` |
+| `utils/config_loader.py` | Loads YAML + env; builds `database.url` |
 
-**Important:** `load_dotenv()` reads `.env` from the project root. If `.env` is missing, it falls back to `.env.example`.
-
-**Gmail env variables:**
+**Environment variables:**
 
 ```env
+# Gmail
 GMAIL_ADDRESS=your.email@gmail.com
 GMAIL_APP_PASSWORD=your_16_char_app_password
 GMAIL_ENABLED=true
+
+# PostgreSQL (must match docker-compose.yml)
+DATABASE_URL=postgresql://banking_user:banking_pass@127.0.0.1:5433/banking_db
 ```
 
 ---
@@ -70,16 +72,14 @@ GMAIL_ENABLED=true
 |-------|----------|
 | `IntentType` | `balance_enquiry`, `card_usage`, `statement_request`, `unknown` |
 | `SentimentType` | `neutral`, `positive`, `negative`, `urgent` |
-| `EmailInput` | Incoming email (subject, body, sender, message_id) |
-| `ExtractedRequest` | One intent + entities per request (multi-intent = list) |
+| `EmailInput` | Incoming email |
+| `ExtractedRequest` | One intent + entities (multi-intent = list) |
 | `EmailUnderstanding` | Summary + cleaned text |
-| `SentimentResult` | Sentiment + escalation flag |
-| `ValidationResult` | Account/card validation outcome |
-| `APICallplan` | Which API to call and payload |
-| `APIExecutionResult` | API success/failure + data |
+| `SentimentResult` | Sentiment + escalation |
+| `ValidationResult` | Account/card validation |
+| `APICallplan` | API plan + payload |
+| `APIExecutionResult` | API result |
 | `ProcessingResult` | Final pipeline output |
-
-**Fix applied during Step 2:** Removed wrong `optparse.Option` import; fixed `body` field (was `boody`); corrected `SentimentResult` fields.
 
 ---
 
@@ -87,59 +87,77 @@ GMAIL_ENABLED=true
 
 | File | Purpose |
 |------|---------|
-| `email_processor.py` | Cleans HTML, whitespace, special chars before NLP/LLM |
-| `masking.py` | Masks account/card numbers (e.g. `XXXX7890`) in responses |
-| `logging_config.py` | `logs/app.log` (app) + `logs/audit.log` (audit trail) |
-| `gmail_reader.py` | Fetches emails via **IMAP** (read inbox) |
-| `config_loader.py` | Central settings loader |
-
-**Gmail reader behaviour:**
-
-- `unread_only=True` → IMAP search `UNSEEN`
-- `unread_only=False` → IMAP search `ALL` (last N emails)
-- `allowed_senders` in `settings.yaml` filters by sender address
-- `diagnose_inbox()` — connection test + raw UNSEEN/ALL counts
-
-**IMAP vs SMTP:**
-
-| Protocol | Role |
-|----------|------|
-| **IMAP** | Read/analyze incoming mail ✅ implemented |
-| **SMTP** | Send reply emails ⏳ not implemented yet |
+| `email_processor.py` | Clean/preprocess email text |
+| `masking.py` | Mask account/card in responses |
+| `logging_config.py` | `logs/app.log` + `logs/audit.log` |
+| `gmail_reader.py` | IMAP fetch + `diagnose_inbox()` |
+| `config_loader.py` | Central settings |
 
 ---
 
-### 3.4 Test / check scripts (project root)
+### 3.4 Database (`database/`) — Step 3b ✅
+
+| File | Purpose |
+|------|---------|
+| `connection.py` | SQLAlchemy engine + session factory |
+| `models.py` | ORM: Customer, Account, Card, CardTransaction, Statement |
+| `repository.py` | All core banking queries |
+| `seed_data.sql` | CREATE tables + seed data (Docker init) |
+| `schema.sql` | Reference note only |
+
+**Repository functions:**
+
+| Function | API / scenario |
+|----------|----------------|
+| `validate_account()` | Validate Account API — Scenarios 1, 5 |
+| `validate_card()` | Validate Card API — Scenarios 2, 5 |
+| `get_account_balance()` | Balance enquiry — Scenario 1 |
+| `get_card_transactions()` | Card usage — Scenario 2 |
+| `get_statement()` | Statement — Scenario 3 |
+| `get_customer_report()` | Full customer profile (join all tables) |
+| `get_customer_by_email()` | Optional lookup by email |
+
+**Seed data (test accounts):**
+
+| Type | Valid values | Invalid (for tests) |
+|------|----------------|----------------------|
+| Account | `1234567890`, `9876543210` | any other |
+| Card | `4567XXXX8901`, `4567890123456789`, `987654321` | `999999999` |
+| Statement | `1234567890` + `April 2026` | other periods |
+
+---
+
+### 3.5 Docker (`docker-compose.yml`)
+
+| Setting | Value |
+|---------|--------|
+| Container | `banking_postgres` |
+| Host port | **5433** (avoids conflict with local Postgres on 5432) |
+| User / password / DB | `banking_user` / `banking_pass` / `banking_db` |
+| Init script | `database/seed_data.sql` mounted on first start |
+
+---
+
+### 3.6 Test scripts (project root)
 
 | Script | What it tests |
 |--------|----------------|
-| `check_email_read.py` | Preprocess, masking, logging, optional Gmail fetch |
-| `check_unread_emails.py` | Gmail connection, UNSEEN vs ALL counts, sender filter |
+| `check_email_read.py` | Preprocess, masking, logging, optional Gmail |
+| `check_unread_emails.py` | Gmail IMAP + UNSEEN/ALL diagnosis |
+| `check_database.py` | PostgreSQL connection + all repository functions |
 
 ---
 
-### 3.5 Logs
-
-| File | Content |
-|------|---------|
-| `logs/app.log` | General application logs |
-| `logs/audit.log` | Audit-style entries (e.g. test runs) |
-
----
-
-### 3.6 Not built yet (folders from spec)
-
-These folders are in the **target** structure but empty or missing:
+### 3.7 Not built yet
 
 ```
-agents/       ← agentic AI (Step 8)
-apis/         ← mock banking FastAPI (Step 4)
-prompts/      ← LLM prompts (Step 7)
-workflows/    ← LangGraph orchestrator (Step 9)
-tests/        ← pytest + sample emails (Step 10)
-database/     ← PostgreSQL (Step 3b — planned)
-docs/         ← architecture docs (Step 12)
-main.py       ← empty — CLI entry (Step 10)
+agents/       ← Step 8
+apis/         ← Step 4 (next)
+prompts/      ← Step 7
+workflows/    ← Step 9
+tests/        ← Step 10–11
+docs/         ← Step 12
+main.py       ← Step 10 (placeholder)
 ```
 
 ---
@@ -150,6 +168,13 @@ main.py       ← empty — CLI entry (Step 10)
 CustomerEnquiry_AutomationTask/
 ├── config/
 │   └── settings.yaml
+├── database/
+│   ├── __init__.py
+│   ├── connection.py
+│   ├── models.py
+│   ├── repository.py
+│   ├── seed_data.sql
+│   └── schema.sql
 ├── models/
 │   ├── __init__.py
 │   └── schemas.py
@@ -161,26 +186,25 @@ CustomerEnquiry_AutomationTask/
 │   ├── logging_config.py
 │   └── gmail_reader.py
 ├── logs/
-│   ├── .gitkeep
-│   ├── app.log
-│   └── audit.log
+├── check_database.py
 ├── check_email_read.py
 ├── check_unread_emails.py
-├── main.py                  (placeholder)
+├── docker-compose.yml
+├── main.py
 ├── requirements.txt
-├── .env                     (local only — gitignored)
+├── .env
 ├── .env.example
 ├── .gitignore
 ├── README.md
-├── PROGRESS.md              ← this file
+├── PROGRESS.md
 └── CustomerEnquiry_AutomationTask.docx
 ```
 
 ---
 
-## 5. How to run (Step 3)
+## 5. How to run
 
-### 5.1 Setup (once)
+### 5.1 One-time setup
 
 ```powershell
 cd "c:\Users\Vivek\GIT Projects\CustomerEnquiry_AutomationTask"
@@ -188,185 +212,157 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env
-# Edit .env: GMAIL_ENABLED=true, App Password, etc.
+# Edit .env — Gmail + DATABASE_URL
 ```
 
-### 5.2 Gmail prerequisites
-
-1. Google Account → **2-Step Verification** ON  
-2. Create **App Password** (not normal Gmail password)  
-3. Gmail → Settings → **Enable IMAP**  
-4. `GMAIL_ENABLED=true` in `.env`
-
-### 5.3 Test utilities + Gmail
+### 5.2 Start PostgreSQL
 
 ```powershell
-python check_email_read.py
+docker compose up -d postgres
+docker compose ps
+```
+
+### 5.3 Test database (Step 3b)
+
+```powershell
+python check_database.py
+```
+
+**Expected:** `Connection test: OK` → `Step 3b repository OK`
+
+### 5.4 Test Gmail (Step 3)
+
+```powershell
 python check_unread_emails.py
 ```
 
-**Expected (Gmail working):**
+### 5.5 Troubleshooting database
 
-```text
-Env loaded from: ...\.env
-Enabled: True
-Connected: True
-Unread in inbox (UNSEEN): <number>
-UNREAD emails after filter: <number>
-```
-
-### 5.4 Troubleshooting Gmail
-
-| Symptom | Cause | Fix |
-|---------|--------|-----|
-| `Gmail skipped` | No `.env` or `GMAIL_ENABLED=false` | Create `.env`, set `GMAIL_ENABLED=true` |
-| `Enabled: False` | Env not loaded | Copy `.env.example` → `.env` |
-| `Authentication failed` | Wrong password | Use App Password |
-| UNSEEN > 0 but fetched = 0 | `allowed_senders` filter | Set `allowed_senders: []` in `settings.yaml` for testing |
-| No unread | All mail read | Mark a test email as **unread** in Gmail |
+| Symptom | Fix |
+|---------|-----|
+| `password authentication failed` on port **5432** | Another Postgres on your PC — use port **5433** in `.env` |
+| `Connection refused` on 5433 | `docker compose up -d postgres` |
+| Empty tables | First init only: `docker compose down -v` then `up` (re-seeds) |
+| Wrong Postgres instance | Use `127.0.0.1:5433`, not `localhost:5432` |
 
 ---
 
 ## 6. Configuration reference
 
-### `config/settings.yaml` (key sections)
-
 ```yaml
-llm:          # Ollama / LLaMA — used in Step 6+
-apis:         # Mock banking API base URL — Step 4+
-logging:      # log level and log_dir
-email:        # mask_account_digits, mask_card_digits
-gmail:        # IMAP host, folder, max_emails, allowed_senders
+# config/settings.yaml
+llm:       # Step 6+
+apis:      # Step 4 — http://127.0.0.1:8000
+logging:
+email:     # masking digits
+gmail:     # IMAP settings
+database:  # host 127.0.0.1, port 5433
 ```
-
-### Sender filter example
-
-```yaml
-allowed_senders: ["vivekkhillar@gmail.com", "jph9952@gmail.com"]
-```
-
-Only emails **from** these addresses are processed. Use `[]` to allow all senders during testing.
 
 ---
 
-## 7. Business scenarios — mapping to build
+## 7. Business scenarios — progress
 
-| Scenario | Email topic | Built so far | Remaining |
-|----------|-------------|--------------|-----------|
-| 1 | Account balance | Models + Gmail read | APIs, agents, response |
-| 2 | Card transactions | Models + Gmail read | APIs, agents, response |
-| 3 | Statement request | Models + Gmail read | APIs, agents, response |
-| 4 | Multiple intents | `ExtractedRequest` list | Multi-intent agent logic |
-| 5 | Partial validation failure | `ValidationResult` model | Validation agent + APIs |
+| Scenario | Topic | Data layer | Still needed |
+|----------|--------|------------|--------------|
+| 1 | Balance | ✅ `get_account_balance` | Step 4 API, agents, response |
+| 2 | Card txs | ✅ `get_card_transactions` | Step 4 API, agents, response |
+| 3 | Statement | ✅ `get_statement` | Step 4 API, agents, response |
+| 4 | Multi-intent | ✅ models | Agents + orchestrator |
+| 5 | Partial failure | ✅ validate_* | Step 4 API, agents, response |
 
 ---
 
-## 8. Planned: PostgreSQL (Step 3b)
-
-You asked to store **customer details** in PostgreSQL via Docker.
-
-**Planned design:**
+## 8. Architecture (current)
 
 ```text
-PostgreSQL (Docker)
-    ├── customers
-    ├── accounts
-    ├── cards
-    ├── card_transactions
-    └── statements
-         ↑
-FastAPI mock APIs (Step 4) query DB
-         ↑
-Agents call APIs (Step 8–9)
-```
-
-**Not implemented yet.** See conversation / next guide for `docker-compose.yml` and `database/` module.
-
----
-
-## 9. Planned end-to-end flow
-
-```text
-                    ┌─────────────────┐
-                    │  Gmail (IMAP)   │  ✅ Step 3
-                    └────────┬────────┘
-                             ▼
-                    ┌─────────────────┐
-                    │ preprocess_email│  ✅ Step 3
-                    └────────┬────────┘
-                             ▼
-                    ┌─────────────────┐
-                    │ LangGraph       │  ⏳ Steps 8–9
-                    │ Agents + LLM    │
-                    └────────┬────────┘
-                             ▼
-                    ┌─────────────────┐
-                    │ FastAPI APIs    │  ⏳ Step 4
-                    └────────┬────────┘
-                             ▼
-                    ┌─────────────────┐
-                    │ PostgreSQL      │  ⏳ Step 3b
-                    └────────┬────────┘
-                             ▼
-                    ┌─────────────────┐
-                    │ Response email  │  ⏳ Step 8
-                    │ (mask + audit)  │  ✅ masking/logging
-                    └─────────────────┘
+Gmail (IMAP)              ✅ Step 3
+    ↓
+preprocess_email          ✅ Step 3
+    ↓
+Agents + LLM              ⏳ Steps 6–9
+    ↓
+FastAPI mock APIs         ⏳ Step 4 (next)
+    ↓
+database/repository.py    ✅ Step 3b
+    ↓
+PostgreSQL (Docker :5433) ✅ Step 3b
+    ↓
+Response + masking        ⏳ Step 8 (masking ✅)
 ```
 
 ---
 
-## 10. Dependencies installed (`requirements.txt`)
+## 9. Dependencies (`requirements.txt`)
 
-| Package | Used in step |
-|---------|----------------|
-| fastapi, uvicorn | Step 4 — APIs |
-| httpx | Step 5 — API client |
-| pydantic, pydantic-settings | Step 2 — models |
-| python-dotenv, pyyaml | Step 1 — config |
-| langchain, langchain-community, langgraph | Steps 6–9 |
-| ollama | Step 6 — LLM |
-| pytest, pytest-asyncio | Step 11 — tests |
-
-**Add later for PostgreSQL:** `sqlalchemy`, `psycopg2-binary`
+| Package | Step |
+|---------|------|
+| fastapi, uvicorn | 4 |
+| httpx | 5 |
+| pydantic, python-dotenv, pyyaml | 1–2 |
+| sqlalchemy, psycopg2-binary | 3b ✅ |
+| langchain, langgraph, ollama | 6–9 |
+| pytest | 11 |
 
 ---
 
-## 11. Security notes
+## 10. Security notes
 
-- Never commit `.env` (listed in `.gitignore`)
-- Use **Google App Password**, not your main Gmail password
-- Mask account/card in customer-facing responses (`utils/masking.py`)
-- Rotate App Password if it was ever committed to `.env.example` or Git
-
----
-
-## 12. Next steps (recommended order)
-
-1. **Step 3b** — PostgreSQL in Docker + seed customer data  
-2. **Step 4** — FastAPI mock banking APIs reading from DB  
-3. **Step 5** — HTTP client for agents to call APIs  
-4. **Steps 6–9** — LLM, prompts, agents, LangGraph orchestrator  
-5. **Step 10** — Wire Gmail → orchestrator in `main.py`  
-6. **Steps 11–12** — Tests, README, architecture docs  
-
-When ready, say **“done step 3b”** or **“start step 4”** for the next guided implementation.
+- Never commit `.env`
+- Gmail: use App Password only
+- Mask account/card in customer responses
+- DB credentials in `.env` / `settings.yaml` — dev only
 
 ---
 
-## 13. Quick command reference
+## 11. Next step — Step 4 (Mock banking APIs)
+
+**Goal:** Expose `repository.py` functions as REST APIs (interview spec §4.6).
+
+**Create:**
+
+```
+apis/
+├── __init__.py
+├── dependencies.py    # DB session per request
+└── mock_banking.py    # FastAPI app
+```
+
+**Endpoints:**
+
+| Method | Path | Repository function |
+|--------|------|---------------------|
+| POST | `/api/v1/validate/account` | `validate_account` |
+| POST | `/api/v1/validate/card` | `validate_card` |
+| POST | `/api/v1/account/balance` | `get_account_balance` |
+| POST | `/api/v1/card/transactions` | `get_card_transactions` |
+| POST | `/api/v1/account/statement` | `get_statement` |
+| GET | `/health` | health check |
+
+**Run (after Step 4 built):**
 
 ```powershell
-# Activate environment
+docker compose up -d postgres
+uvicorn apis.mock_banking:app --reload --port 8000
+# Open http://127.0.0.1:8000/docs
+```
+
+Reply **“start step 4”** or **“implement step 4”** when ready.
+
+---
+
+## 12. Quick command reference
+
+```powershell
 .\venv\Scripts\Activate.ps1
 
-# Test Step 3
-python check_email_read.py
+# Database
+docker compose up -d postgres
+python check_database.py
+
+# Gmail
 python check_unread_emails.py
 
-# Future: start mock APIs (Step 4)
+# Step 4 (coming next)
 # uvicorn apis.mock_banking:app --reload --port 8000
-
-# Future: start PostgreSQL (Step 3b)
-# docker compose up -d postgres
 ```

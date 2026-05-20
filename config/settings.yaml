@@ -32,3 +32,10 @@ gmail:
   max_emails: 5
   # only process emails from these senders 
   allowed_senders: ["vivekkhillar@gmail.com","jph9952@gmail.com"]
+
+database:
+  host: 127.0.0.1
+  port: 5433
+  name: banking_db
+  user: banking_user
+  password: banking_pass

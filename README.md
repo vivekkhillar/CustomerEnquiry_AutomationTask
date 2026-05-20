@@ -13,8 +13,9 @@ Intelligent email processing and automated customer response for banking enquiri
 | Step 1 — Configuration | ✅ Complete |
 | Step 2 — Data models | ✅ Complete |
 | Step 3 — Utils + Gmail IMAP | ✅ Complete |
-| Step 3b — PostgreSQL | ⏳ Planned |
-| Steps 4–12 — APIs, LLM, agents, orchestrator | ⏳ Not started |
+| Step 3b — PostgreSQL (Docker) | ✅ Complete |
+| Step 4 — Mock banking APIs | ⏳ **Next** |
+| Steps 5–12 — Client, LLM, agents, orchestrator | ⏳ Not started |
 
 **For full details of what is built, how to run tests, and what comes next, see [PROGRESS.md](PROGRESS.md).**
 
@@ -27,6 +28,7 @@ Intelligent email processing and automated customer response for banking enquiri
 - Email text preprocessing and account/card masking
 - Application and audit logging (`logs/`)
 - Gmail inbox fetch via **IMAP** (unread or all, optional sender filter)
+- PostgreSQL customer data via Docker (`database/repository.py`)
 
 ---
 
@@ -40,6 +42,10 @@ pip install -r requirements.txt
 copy .env.example .env
 # Edit .env — set GMAIL_ENABLED=true and App Password
 python check_unread_emails.py
+
+# Database (Step 3b)
+docker compose up -d postgres
+python check_database.py
 ```
 
 ---

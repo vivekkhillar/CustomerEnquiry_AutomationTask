@@ -1,0 +1,2 @@
+-- Schema reference only.
+-- Tables and seed data are created by database/seed_data.sql (Docker init).

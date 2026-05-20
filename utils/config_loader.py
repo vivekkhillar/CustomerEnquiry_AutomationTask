@@ -49,10 +49,22 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
     )
     enabled = os.getenv("GMAIL_ENABLED", str(settings["gmail"].get("enabled", False)))
     settings["gmail"]["enabled"] = str(enabled).lower() in ("1", "true", "yes")
-  # Keep imap/folder/allowed_senders from settings.yaml
+
+    if "database" not in settings:
+        settings["database"] = {}
+    db = settings["database"]
+    settings["database"]["url"] = os.getenv(
+        "DATABASE_URL",
+        f"postgresql://{db.get('user', 'banking_user')}:{db.get('password', 'banking_pass')}"
+        f"@{db.get('host', 'localhost')}:{db.get('port', 5432)}/{db.get('name', 'banking_db')}",
+    )
+
+    # Keep imap/folder/allowed_senders from settings.yaml
     for key in ("imap_host", "imap_port", "folder", "max_emails", "allowed_senders"):
         if key in settings.get("gmail", {}):
             settings["gmail"][key] = settings["gmail"][key]
+    
+    
 
     return settings
 
