@@ -1,9 +1,8 @@
-## This Schema handel the all Functions input and out put
+## This Schema handles all function inputs and outputs
 
 from __future__ import annotations
+
 from enum import Enum
-from optparse import Option
-from turtle import st
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
@@ -18,7 +17,7 @@ class IntentType(str, Enum):
 
 # Identify the Sentiment of the Email
 class SentimentType(str, Enum):
-    NETURAL = 'neutral'
+    NEUTRAL = 'neutral'
     POSITIVE = 'positive'
     NEGATIVE = 'negative'
     URGENT = 'urgent'
@@ -27,8 +26,8 @@ class SentimentType(str, Enum):
 # Input : Incoming email
 class EmailInput(BaseModel):
     subject: str = ""
-    boody: str
-    sender: str ="vivekkhillar@gmail.com"
+    body: str
+    sender: str = "customer@example.com"
     message_id: Optional[str] = None
 
 
@@ -37,27 +36,27 @@ class EmailInput(BaseModel):
 class ExtractedRequest(BaseModel):
     intent: IntentType
     account_number: Optional[str] = None
-    card_number: Option[str] = None
+    card_number: Optional[str] = None
     statement_period: Optional[str] = None
     transaction_count: int = 5
-    confidenece: float = 0.0
+    confidence: float = 0.0
 
 
 # Email understanding output (Email Understanding Agent) 
 class EmailUnderstanding(BaseModel):
-    sumary: str
+    summary: str
     cleaned_body: str
     language: str = "en"
 
+
 # Sentiment output (Sentiment Analysis Agent)
 class SentimentResult(BaseModel):
-    entity_type: str
-    value: str
-    valid: bool
-    customer_name: Optional[str] = None
-    message: str= ""
+    sentiment: SentimentType
+    is_escalation: bool = False
+    reasoning: str = ""
 
-# Validation output (Validation output by the model)
+
+# Validation output (Validation Agent)
 class ValidationResult(BaseModel):
     entity_type: str
     value: str

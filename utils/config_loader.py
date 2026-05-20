@@ -5,16 +5,32 @@ from typing import Any
 import yaml
 from dotenv import load_dotenv
 
-# Load the Enviorment Varriable 
-load_dotenv()
-
-project_root = Path(__file__).resolve().parent.parent # Find the Project root
-default_yaml_path = project_root/"config"/"settings.yaml" # Find the project yaml root
+project_root = Path(__file__).resolve().parent.parent
+default_yaml_path = project_root / "config" / "settings.yaml"
 
 
-# Load all the defaults setting by loading the .env.example
+def _load_env_files() -> str:
+    """Load .env from project root; fall back to .env.example for local dev."""
+    env_file = project_root / ".env"
+    if env_file.exists():
+        load_dotenv(env_file)
+        return str(env_file)
+    example = project_root / ".env.example"
+    if example.exists():
+        load_dotenv(example)
+        return str(example)
+    load_dotenv()
+    return "(none — using system environment only)"
 
-def load_settings(path:Path | None =  None) -> dict[str,Any]:
+
+_loaded_env_from = _load_env_files()
+
+
+def get_env_source() -> str:
+    return _loaded_env_from
+
+
+def load_settings(path: Path | None = None) -> dict[str, Any]:
     settings_path = path or default_yaml_path
     with open (settings_path, encoding = "utf-8") as f:
         settings = yaml.safe_load(f)
@@ -32,7 +48,11 @@ def load_settings(path:Path | None =  None) -> dict[str,Any]:
         "GMAIL_APP_PASSWORD", settings["gmail"].get("app_password", "")
     )
     enabled = os.getenv("GMAIL_ENABLED", str(settings["gmail"].get("enabled", False)))
-    settings["gmail"]["enabled"] = enabled.lower() in ("1", "true", "yes")
+    settings["gmail"]["enabled"] = str(enabled).lower() in ("1", "true", "yes")
+  # Keep imap/folder/allowed_senders from settings.yaml
+    for key in ("imap_host", "imap_port", "folder", "max_emails", "allowed_senders"):
+        if key in settings.get("gmail", {}):
+            settings["gmail"][key] = settings["gmail"][key]
 
     return settings
 
