@@ -1,0 +1,32 @@
+{
+  "scenario_1_balance": {
+    "name": "Scenario 1 — Balance enquiry",
+    "subject": "Account balance request",
+    "body": "Please provide my savings account balance for account number 1234567890.",
+    "sender": "customer@example.com"
+  },
+  "scenario_2_card": {
+    "name": "Scenario 2 — Card transactions",
+    "subject": "Card transaction history",
+    "body": "Please share my last 5 credit card transactions for card 4567XXXX8901.",
+    "sender": "customer@example.com"
+  },
+  "scenario_3_statement": {
+    "name": "Scenario 3 — Statement request",
+    "subject": "Bank statement",
+    "body": "Kindly send my bank statement for April 2026 for account 1234567890.",
+    "sender": "customer@example.com"
+  },
+  "scenario_4_multi_intent": {
+    "name": "Scenario 4 — Multi-intent",
+    "subject": "Balance and card transactions",
+    "body": "Please share my account balance for account 1234567890 and also send last 3 transactions of my credit card 987654321.",
+    "sender": "customer@example.com"
+  },
+  "scenario_5_partial_failure": {
+    "name": "Scenario 5 — Partial validation failure",
+    "subject": "Balance and invalid card",
+    "body": "Please provide balance for account 1234567890 and card transactions for card 999999999.",
+    "sender": "customer@example.com"
+  }
+}

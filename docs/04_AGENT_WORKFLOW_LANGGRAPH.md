@@ -2,7 +2,7 @@
 
 **Framework:** [LangGraph](https://langchain-ai.github.io/langgraph/) (agentic state machine on top of LangChain)  
 **LLM:** LLaMA 3 via Ollama  
-**Status:** Steps **6–7 complete** (`llm_service.py` + `prompts/`). Steps **8–9** — agents + LangGraph orchestrator (next).
+**Status:** Steps **6–9 complete** — `llm_service.py`, `agents/`, `workflows/orchestrator.py`. Run: `python main.py` or `python check_orchestrator.py`.
 
 ---
 

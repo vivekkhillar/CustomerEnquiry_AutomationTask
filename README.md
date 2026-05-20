@@ -20,8 +20,9 @@ Intelligent email processing and automated customer response for banking enquiri
 | Step 7 — Prompts | ✅ Complete |
 | Ollama via Docker | ✅ Available in `docker-compose.yml` |
 | Response templates (Scenario 5) | ✅ `utils/response_builder.py` |
-| Steps 8–9 — Agents + LangGraph | ⏳ **Next** |
-| Steps 10–11 — CLI, pytest | ⏳ Not started |
+| Steps 8–9 — Agents + LangGraph | ✅ Complete |
+| Step 10 — CLI + sample emails | ✅ Complete |
+| Step 11 — pytest | ⏳ Optional |
 | Interview docs (`docs/`) | ✅ Complete |
 
 **Build log and run commands:** [PROGRESS.md](PROGRESS.md)
@@ -42,6 +43,7 @@ Intelligent email processing and automated customer response for banking enquiri
 - Prompt templates for intent, sentiment, response, summary (`prompts/`)
 - Spec-style customer reply builder for partial-failure emails (`utils/response_builder.py`)
 - **Ollama in Docker** — no native Windows install required ([docs/OLLAMA_DOCKER.md](docs/OLLAMA_DOCKER.md))
+- **LangGraph agent pipeline** — 7 agents, multi-intent, partial failure, audited responses
 
 ---
 
@@ -64,6 +66,14 @@ python check_database.py
 python check_api.py
 python check_client.py
 python check_llm.py
+python check_orchestrator.py
+
+# Full pipeline demo (all 5 scenarios)
+python main.py
+
+# Gmail: unread → process → reply to same sender
+python process_gmail.py --dry-run
+python process_gmail.py --send
 
 # Mock APIs (second terminal)
 uvicorn apis.mock_banking:app --reload --port 8000
@@ -83,9 +93,9 @@ python check_response_sample.py
 ├── prompts/           # LLM prompt templates
 ├── scripts/           # setup_ollama_docker.ps1
 ├── utils/             # Gmail, masking, logging, response_builder
-├── workflows/         # llm_service.py (orchestrator planned)
-├── agents/            # Step 8 — not yet created
-├── tests/             # Step 10–11 — not yet created
+├── agents/            # 7 LangGraph agent nodes
+├── workflows/         # llm_service.py + orchestrator.py
+├── tests/             # sample_emails.json
 ├── check_*.py         # Step verification scripts
 ├── docker-compose.yml # postgres + ollama
 ├── main.py            # Step 10 entry (placeholder)

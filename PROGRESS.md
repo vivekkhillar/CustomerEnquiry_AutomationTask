@@ -3,7 +3,7 @@
 This document tracks **what is built**, **how to run it**, and **what comes next**.  
 Use it as the single source of truth while building step by step.
 
-**Last updated:** May 2026 — Steps 6–7 complete (LLM + prompts verified); Ollama via Docker
+**Last updated:** May 2026 — Steps 8–9 complete (LangGraph agents + orchestrator)
 
 ---
 
@@ -35,9 +35,9 @@ Build an AI-powered system that:
 | 7 | Prompts | ✅ Done | `prompts/*.txt` — intent, sentiment, response, summary |
 | — | Response templates | ✅ Done | `utils/response_builder.py`, `check_response_sample.py` |
 | — | Ollama in Docker | ✅ Done | `docker-compose.yml` + `docs/OLLAMA_DOCKER.md` |
-| 8 | Agents | ⏳ **Next** | 7 agents in `agents/` |
-| 9 | Orchestrator | ⏳ Not started | **LangGraph** `workflows/orchestrator.py` |
-| 10 | Main CLI + samples | ⏳ Not started | `main.py`, `tests/sample_emails.json` |
+| 8 | Agents | ✅ Done | 7 agents in `agents/` |
+| 9 | Orchestrator | ✅ Done | **LangGraph** `workflows/orchestrator.py` |
+| 10 | Main CLI + samples | ✅ Done | `main.py`, `tests/sample_emails.json` |
 | 11 | Tests | ⏳ Not started | Pytest for scenarios 1–5 |
 | 12 | Interview docs | ✅ Done | `docs/` pack + demo guide |
 
@@ -209,14 +209,28 @@ Agents (Step 8) and **LangGraph** (Step 9) will call this service.
 
 ---
 
-### 3.9 Not built yet
+### 3.9 Agents + LangGraph — Steps 8–9 ✅
+
+| File | Agent / role |
+|------|----------------|
+| `agents/state.py` | `WorkflowState` (TypedDict + audit reducer) |
+| `agents/base.py` | `BaseAgent` |
+| `agents/email_understanding.py` | Preprocess + summary |
+| `agents/intent_classification.py` | Multi-intent + entities |
+| `agents/sentiment.py` | Sentiment + escalation |
+| `agents/validation.py` | Validate account/card via API |
+| `agents/api_selection.py` | Execute banking APIs |
+| `agents/response_generation.py` | LLM or template reply |
+| `agents/audit.py` | JSON audit log |
+| `workflows/orchestrator.py` | `AgentOrchestrator` + LangGraph compile |
+| `apis/factory.py` | In-process or live API client |
+
+**Test:** `python check_orchestrator.py` or `python main.py`
+
+### 3.10 Not built yet
 
 ```
-agents/                    ← Step 8 (next)
-workflows/orchestrator.py  ← Step 9 (LangGraph)
-tests/sample_emails.json   ← Step 10
-tests/test_*.py            ← Step 11
-main.py                    ← Step 10 (placeholder exists)
+tests/test_*.py            ← Step 11 (pytest)
 ```
 
 ---
@@ -317,7 +331,7 @@ preprocess_email          ✅ Step 3
     ↓
 LLMService (LangChain)    ✅ Steps 6–7  ← check_llm.py
     ↓
-Agents + LangGraph        ⏳ Steps 8–9
+Agents + LangGraph        ✅ Steps 8–9
     ↓
 BankingAPIClient          ✅ Step 5
     ↓
@@ -424,13 +438,22 @@ python check_response_sample.py
 
 ---
 
-## 14. Next step — Step 8 (Agents) + Step 9 (LangGraph)
+## 14. How to run Steps 8–9 (LangGraph end-to-end)
 
-**Goal:** `agents/` modules + `workflows/orchestrator.py` using **LangGraph** `StateGraph`.
+```powershell
+docker compose up -d postgres
+python check_orchestrator.py
 
-Design: [docs/04_AGENT_WORKFLOW_LANGGRAPH.md](docs/04_AGENT_WORKFLOW_LANGGRAPH.md)
+# Or run one scenario / custom text
+python main.py --scenario scenario_5_partial_failure
+python main.py --text "Please provide balance for account 1234567890"
+```
 
-Reply **“start step 8”** when ready.
+**Note:** With Ollama running, full `check_orchestrator.py` may take several minutes (LLM per node).
+
+## 15. Next step — Step 11 (pytest)
+
+Optional automated tests for scenarios 1–5.
 
 ---
 
