@@ -1,0 +1,6 @@
+Summarize this banking customer email in 2 clear sentences. Focus on what the customer is asking for.
+
+Email:
+{email_text}
+
+Summary:

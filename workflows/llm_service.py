@@ -1,0 +1,340 @@
+"""
+LLM service — Step 6 (LangChain + Ollama / LLaMA 3).
+
+Used by LangGraph agents (Steps 8–9). Falls back to rule-based NLP when Ollama is offline.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from pathlib import Path
+from typing import Any
+
+from models.schemas import (
+    EmailUnderstanding,
+    ExtractedRequest,
+    IntentType,
+    SentimentResult,
+    SentimentType,
+)
+
+logger = logging.getLogger(__name__)
+
+PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
+
+# Map LLM output variants to IntentType values
+_INTENT_ALIASES = {
+    "balance_enquiry": IntentType.BALANCE_INQUIRY,
+    "balance_inquiry": IntentType.BALANCE_INQUIRY,
+    "account_balance": IntentType.BALANCE_INQUIRY,
+    "card_usage": IntentType.CARD_USAGE,
+    "card_transactions": IntentType.CARD_USAGE,
+    "credit_card": IntentType.CARD_USAGE,
+    "statement_request": IntentType.STATEMENT_REQUEST,
+    "statement": IntentType.STATEMENT_REQUEST,
+    "unknown": IntentType.UNKNOWN,
+}
+
+
+class LLMService:
+    """LangChain ChatOllama wrapper with rule-based fallback."""
+
+    def __init__(self, settings: dict[str, Any]):
+        llm_cfg = settings.get("llm", {})
+        self.model = llm_cfg.get("model", "llama3")
+        self.base_url = llm_cfg.get("base_url", "http://localhost:11434").rstrip("/")
+        self.temperature = float(llm_cfg.get("temperature", 0.1))
+        self.fallback_to_rules = llm_cfg.get("fallback_to_rules", True)
+        self._chat = None
+        self._ollama_server_up = False
+        self._fallback_logged = False
+        self._init_langchain(llm_cfg.get("provider", "ollama"))
+
+    @staticmethod
+    def check_ollama_server(base_url: str, timeout: float = 2.0) -> bool:
+        """Return True if Ollama HTTP API is reachable."""
+        try:
+            import httpx
+
+            url = f"{base_url.rstrip('/')}/api/tags"
+            response = httpx.get(url, timeout=timeout)
+            return response.status_code == 200
+        except Exception:
+            return False
+
+    def _create_chat_model(self):
+        """Prefer langchain-ollama (non-deprecated); fall back to community."""
+        try:
+            from langchain_ollama import ChatOllama
+
+            return ChatOllama(
+                model=self.model,
+                base_url=self.base_url,
+                temperature=self.temperature,
+            )
+        except ImportError:
+            from langchain_community.chat_models import ChatOllama
+
+            return ChatOllama(
+                model=self.model,
+                base_url=self.base_url,
+                temperature=self.temperature,
+            )
+
+    def _init_langchain(self, provider: str) -> None:
+        if provider != "ollama":
+            logger.warning("Provider %s not supported; using rules only", provider)
+            return
+
+        if not self.check_ollama_server(self.base_url):
+            logger.info(
+                "Ollama server not running at %s — using rule-based fallback. "
+                "Start with: ollama serve",
+                self.base_url,
+            )
+            return
+
+        try:
+            self._chat = self._create_chat_model()
+            self._ollama_server_up = True
+            logger.info("LangChain + Ollama ready: %s @ %s", self.model, self.base_url)
+        except Exception as exc:
+            logger.warning("Could not initialize ChatOllama: %s", exc)
+            self._chat = None
+
+    @property
+    def llm_available(self) -> bool:
+        """True only when Ollama server is up and chat model initialized."""
+        return self._ollama_server_up and self._chat is not None
+
+    def _log_fallback_once(self) -> None:
+        if not self._fallback_logged:
+            logger.info("Using rule-based NLP fallback for this request")
+            self._fallback_logged = True
+
+    def _load_prompt(self, filename: str, **kwargs: str) -> str:
+        template = (PROMPTS_DIR / filename).read_text(encoding="utf-8")
+        return template.format(**kwargs)
+
+    def _invoke_text(self, prompt: str) -> str | None:
+        if not self.llm_available:
+            return None
+        try:
+            response = self._chat.invoke(prompt)
+            return response.content.strip() if hasattr(response, "content") else str(response).strip()
+        except Exception as exc:
+            logger.warning("LLM invoke failed, switching to rules: %s", exc)
+            self._chat = None
+            self._ollama_server_up = False
+            return None
+
+    def _invoke_json(self, prompt: str) -> dict[str, Any] | None:
+        text = self._invoke_text(prompt)
+        if not text:
+            return None
+        match = re.search(r"\{[\s\S]*\}", text)
+        if not match:
+            return None
+        try:
+            return json.loads(match.group())
+        except json.JSONDecodeError as exc:
+            logger.warning("LLM JSON parse error: %s", exc)
+            return None
+
+    # -------------------------------------------------------------------------
+    # Email understanding
+    # -------------------------------------------------------------------------
+
+    def understand_email(self, subject: str, body: str, cleaned: str) -> EmailUnderstanding:
+        summary = cleaned[:200] + ("..." if len(cleaned) > 200 else "")
+        if self._chat:
+            prompt = self._load_prompt("email_summary.txt", email_text=cleaned)
+            llm_summary = self._invoke_text(prompt)
+            if llm_summary:
+                summary = llm_summary
+                logger.info("Email summary via LangChain")
+        return EmailUnderstanding(summary=summary, cleaned_body=cleaned)
+
+    # -------------------------------------------------------------------------
+    # Intent classification + entity extraction
+    # -------------------------------------------------------------------------
+
+    def classify_intents(self, email_text: str) -> tuple[list[ExtractedRequest], str]:
+        """Returns (extracted_requests, summary)."""
+        prompt = self._load_prompt("intent_classification.txt", email_text=email_text)
+        data = self._invoke_json(prompt)
+        if data and "intents" in data:
+            requests = self._parse_intents(data["intents"])
+            summary = data.get("summary", "")
+            if requests:
+                logger.info("Intents via LangChain: %s", [r.intent.value for r in requests])
+                return requests, summary
+
+        if self.fallback_to_rules:
+            self._log_fallback_once()
+            return self._rule_based_intents(email_text), email_text[:150]
+
+        return [ExtractedRequest(intent=IntentType.UNKNOWN, confidence=0.3)], ""
+
+    # -------------------------------------------------------------------------
+    # Sentiment analysis
+    # -------------------------------------------------------------------------
+
+    def analyze_sentiment(self, email_text: str) -> SentimentResult:
+        prompt = self._load_prompt("sentiment_analysis.txt", email_text=email_text)
+        data = self._invoke_json(prompt)
+        if data:
+            try:
+                sentiment = SentimentType(data.get("sentiment", "neutral").lower())
+                return SentimentResult(
+                    sentiment=sentiment,
+                    is_escalation=bool(data.get("is_escalation", False)),
+                    reasoning=data.get("reasoning", ""),
+                )
+            except ValueError:
+                pass
+
+        if self.fallback_to_rules:
+            return self._rule_based_sentiment(email_text)
+
+        return SentimentResult(sentiment=SentimentType.NEUTRAL)
+
+    # -------------------------------------------------------------------------
+    # Response generation
+    # -------------------------------------------------------------------------
+
+    def generate_response(
+        self,
+        summary: str,
+        sentiment: str,
+        api_results: list[dict[str, Any]],
+        validation_failures: list[str],
+    ) -> str | None:
+        if not self._chat:
+            return None
+        prompt = self._load_prompt(
+            "response_generation.txt",
+            summary=summary,
+            sentiment=sentiment,
+            api_results=json.dumps(api_results, indent=2, default=str),
+            validation_failures=json.dumps(validation_failures),
+        )
+        return self._invoke_text(prompt)
+
+    # -------------------------------------------------------------------------
+    # Parsing helpers
+    # -------------------------------------------------------------------------
+
+    @staticmethod
+    def _parse_intents(raw: list[dict]) -> list[ExtractedRequest]:
+        results: list[ExtractedRequest] = []
+        for item in raw:
+            key = str(item.get("intent", "unknown")).lower().replace(" ", "_")
+            intent = _INTENT_ALIASES.get(key, IntentType.UNKNOWN)
+            results.append(
+                ExtractedRequest(
+                    intent=intent,
+                    account_number=item.get("account_number"),
+                    card_number=item.get("card_number"),
+                    statement_period=item.get("statement_period"),
+                    transaction_count=int(item.get("transaction_count") or 5),
+                    confidence=float(item.get("confidence") or 0.8),
+                )
+            )
+        return results
+
+    @staticmethod
+    def _rule_based_intents(text: str) -> list[ExtractedRequest]:
+        text_lower = text.lower()
+        requests: list[ExtractedRequest] = []
+
+        accounts = re.findall(r"\b\d{10}\b", text)
+        cards = re.findall(r"\b\d{9,16}\b", text)
+        cards += re.findall(r"\b\d{4}X{4}\d{4}\b", text, re.IGNORECASE)
+
+        has_balance = any(
+            k in text_lower for k in ("balance", "account balance", "savings account")
+        )
+        has_card = any(
+            k in text_lower
+            for k in ("credit card", "card transaction", "transactions", "card usage")
+        )
+        has_statement = any(k in text_lower for k in ("statement", "bank statement"))
+
+        period_match = re.search(
+            r"(january|february|march|april|may|june|july|august|"
+            r"september|october|november|december)\s+\d{4}",
+            text_lower,
+        )
+        period = period_match.group(0).title() if period_match else "April 2026"
+
+        count_match = re.search(
+            r"last\s+(\d+)\s+(?:credit\s+card\s+)?transactions?", text_lower
+        )
+        tx_count = int(count_match.group(1)) if count_match else 5
+
+        if has_balance:
+            requests.append(
+                ExtractedRequest(
+                    intent=IntentType.BALANCE_INQUIRY,
+                    account_number=accounts[0] if accounts else None,
+                    transaction_count=tx_count,
+                    confidence=0.9,
+                )
+            )
+        if has_card:
+            card_num = cards[-1] if cards else None
+            if has_balance and accounts:
+                others = [c for c in cards if c != accounts[0]]
+                card_num = others[-1] if others else card_num
+            requests.append(
+                ExtractedRequest(
+                    intent=IntentType.CARD_USAGE,
+                    card_number=card_num,
+                    transaction_count=tx_count,
+                    confidence=0.9,
+                )
+            )
+        if has_statement:
+            requests.append(
+                ExtractedRequest(
+                    intent=IntentType.STATEMENT_REQUEST,
+                    account_number=accounts[0] if accounts else None,
+                    statement_period=period,
+                    confidence=0.9,
+                )
+            )
+        if not requests:
+            requests.append(ExtractedRequest(intent=IntentType.UNKNOWN, confidence=0.3))
+        return requests
+
+    @staticmethod
+    def _rule_based_sentiment(text: str) -> SentimentResult:
+        text_lower = text.lower()
+        urgent_words = ("urgent", "immediately", "asap", "right now", "escalate")
+        negative_words = ("angry", "frustrated", "disappointed", "terrible", "worst")
+        positive_words = ("thank", "appreciate", "grateful", "pleased", "kindly")
+
+        if any(w in text_lower for w in urgent_words):
+            return SentimentResult(
+                sentiment=SentimentType.URGENT,
+                is_escalation=True,
+                reasoning="Urgent language detected (rule-based)",
+            )
+        if any(w in text_lower for w in negative_words):
+            return SentimentResult(
+                sentiment=SentimentType.NEGATIVE,
+                is_escalation=True,
+                reasoning="Negative tone detected (rule-based)",
+            )
+        if any(w in text_lower for w in positive_words):
+            return SentimentResult(
+                sentiment=SentimentType.POSITIVE,
+                reasoning="Polite/positive tone (rule-based)",
+            )
+        return SentimentResult(
+            sentiment=SentimentType.NEUTRAL,
+            reasoning="Neutral tone (rule-based)",
+        )

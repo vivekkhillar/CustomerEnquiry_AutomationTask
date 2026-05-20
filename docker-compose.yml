@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: banking_pass
       POSTGRES_DB: banking_db
     ports:
-      # Use 5433 on host — avoids conflict with local PostgreSQL on 5432
+      # Host 5433 avoids conflict with local PostgreSQL on 5432
       - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -18,5 +18,22 @@ services:
       timeout: 5s
       retries: 5
 
+  # LLaMA via Ollama — no native Windows install required
+  ollama:
+    image: ollama/ollama:latest
+    container_name: banking_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 0"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
 volumes:
   postgres_data:
+  ollama_data:

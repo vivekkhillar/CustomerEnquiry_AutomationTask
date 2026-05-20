@@ -14,10 +14,17 @@ Intelligent email processing and automated customer response for banking enquiri
 | Step 2 — Data models | ✅ Complete |
 | Step 3 — Utils + Gmail IMAP | ✅ Complete |
 | Step 3b — PostgreSQL (Docker) | ✅ Complete |
-| Step 4 — Mock banking APIs | ⏳ **Next** |
-| Steps 5–12 — Client, LLM, agents, orchestrator | ⏳ Not started |
+| Step 4 — Mock banking APIs | ✅ Complete |
+| Step 5 — API HTTP client | ✅ Complete |
+| Step 6 — LLM (LangChain + Ollama) | ✅ Complete — `check_llm.py` verified |
+| Step 7 — Prompts | ✅ Complete |
+| Ollama via Docker | ✅ Available in `docker-compose.yml` |
+| Response templates (Scenario 5) | ✅ `utils/response_builder.py` |
+| Steps 8–9 — Agents + LangGraph | ⏳ **Next** |
+| Steps 10–11 — CLI, pytest | ⏳ Not started |
+| Interview docs (`docs/`) | ✅ Complete |
 
-**For full details of what is built, how to run tests, and what comes next, see [PROGRESS.md](PROGRESS.md).**
+**Build log and run commands:** [PROGRESS.md](PROGRESS.md)
 
 ---
 
@@ -29,6 +36,12 @@ Intelligent email processing and automated customer response for banking enquiri
 - Application and audit logging (`logs/`)
 - Gmail inbox fetch via **IMAP** (unread or all, optional sender filter)
 - PostgreSQL customer data via Docker (`database/repository.py`)
+- FastAPI mock banking APIs (`apis/mock_banking.py`)
+- Async API client for agents (`apis/client.py`)
+- **LangChain LLM service** — LLaMA 3 via Ollama with rule-based fallback (`workflows/llm_service.py`)
+- Prompt templates for intent, sentiment, response, summary (`prompts/`)
+- Spec-style customer reply builder for partial-failure emails (`utils/response_builder.py`)
+- **Ollama in Docker** — no native Windows install required ([docs/OLLAMA_DOCKER.md](docs/OLLAMA_DOCKER.md))
 
 ---
 
@@ -40,31 +53,43 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env
-# Edit .env — set GMAIL_ENABLED=true and App Password
-python check_unread_emails.py
+# Edit .env — Gmail, DATABASE_URL
 
-# Database (Step 3b)
-docker compose up -d postgres
+# Infrastructure
+docker compose up -d postgres ollama
+docker exec banking_ollama ollama pull llama3
+
+# Verification
 python check_database.py
+python check_api.py
+python check_client.py
+python check_llm.py
+
+# Mock APIs (second terminal)
+uvicorn apis.mock_banking:app --reload --port 8000
+python check_response_sample.py
 ```
 
 ---
 
-## Project structure (target)
+## Project structure (current)
 
 ```
-├── agents/           # Step 8 — agent implementations
-├── apis/             # Step 4 — mock banking FastAPI
-├── database/         # Step 3b — PostgreSQL access
-├── models/           # ✅ Pydantic schemas
-├── prompts/          # Step 7 — LLM prompts
-├── workflows/        # Step 9 — LangGraph orchestrator
-├── utils/            # ✅ config, Gmail, logging, masking
-├── config/           # ✅ settings.yaml
-├── logs/             # ✅ runtime logs
-├── tests/            # Step 11
-├── main.py           # Step 10 — CLI entry
-├── PROGRESS.md       # ✅ build log & run guide
+├── apis/              # Mock FastAPI + HTTP client
+├── config/            # settings.yaml
+├── database/          # PostgreSQL repository + seed
+├── docs/              # Interview documentation pack
+├── models/            # Pydantic schemas
+├── prompts/           # LLM prompt templates
+├── scripts/           # setup_ollama_docker.ps1
+├── utils/             # Gmail, masking, logging, response_builder
+├── workflows/         # llm_service.py (orchestrator planned)
+├── agents/            # Step 8 — not yet created
+├── tests/             # Step 10–11 — not yet created
+├── check_*.py         # Step verification scripts
+├── docker-compose.yml # postgres + ollama
+├── main.py            # Step 10 entry (placeholder)
+├── PROGRESS.md
 └── requirements.txt
 ```
 
@@ -72,7 +97,24 @@ python check_database.py
 
 ## Documentation
 
-- **[PROGRESS.md](PROGRESS.md)** — Step-by-step progress, files explained, troubleshooting, roadmap
+### Interview deliverables
+
+| Document | Topic |
+|----------|--------|
+| **[docs/README.md](docs/README.md)** | Index of all interview docs |
+| **[docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)** | One-page pitch & talking points |
+| [docs/01_SOLUTION_ARCHITECTURE.md](docs/01_SOLUTION_ARCHITECTURE.md) | Solution architecture |
+| [docs/02_LOW_LEVEL_DESIGN.md](docs/02_LOW_LEVEL_DESIGN.md) | Low-level design |
+| [docs/03_API_SPECIFICATION.md](docs/03_API_SPECIFICATION.md) | API specifications |
+| [docs/04_AGENT_WORKFLOW_LANGGRAPH.md](docs/04_AGENT_WORKFLOW_LANGGRAPH.md) | **LangGraph** agent workflow (planned Step 9) |
+| [docs/05_ASSUMPTIONS_AND_LIMITATIONS.md](docs/05_ASSUMPTIONS_AND_LIMITATIONS.md) | Assumptions & limitations |
+| [docs/06_DEVELOPMENT_DELIVERABLES.md](docs/06_DEVELOPMENT_DELIVERABLES.md) | Development deliverables |
+| [docs/07_DEMONSTRATION_GUIDE.md](docs/07_DEMONSTRATION_GUIDE.md) | Live demonstration guide |
+| [docs/OLLAMA_DOCKER.md](docs/OLLAMA_DOCKER.md) | Run Ollama via Docker |
+
+### Build log
+
+- **[PROGRESS.md](PROGRESS.md)** — Step-by-step status and commands
 - **CustomerEnquiry_AutomationTask.docx** — Original interview specification
 
 ---

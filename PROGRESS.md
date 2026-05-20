@@ -3,7 +3,7 @@
 This document tracks **what is built**, **how to run it**, and **what comes next**.  
 Use it as the single source of truth while building step by step.
 
-**Last updated:** Step 3b complete (PostgreSQL + Docker + repository)
+**Last updated:** May 2026 — Steps 6–7 complete (LLM + prompts verified); Ollama via Docker
 
 ---
 
@@ -29,15 +29,17 @@ Build an AI-powered system that:
 | 2 | Data models | ✅ Done | `models/schemas.py` — Pydantic pipeline types |
 | 3 | Utilities + Gmail | ✅ Done | Preprocess, masking, logging, IMAP reader |
 | 3b | PostgreSQL (Docker) | ✅ Done | Docker Compose, seed data, `database/repository.py` |
-| 4 | Mock banking APIs | ⏳ **Next** | FastAPI routes → repository |
-| 5 | API HTTP client | ⏳ Not started | `apis/client.py` |
-| 6 | LLM service | ⏳ Not started | Ollama + rule fallback |
-| 7 | Prompts | ⏳ Not started | Intent, sentiment, response |
-| 8 | Agents | ⏳ Not started | 7 agents in `agents/` |
-| 9 | Orchestrator | ⏳ Not started | LangGraph workflow |
+| 4 | Mock banking APIs | ✅ Done | `apis/mock_banking.py` → repository |
+| 5 | API HTTP client | ✅ Done | `apis/client.py` — async httpx wrapper |
+| 6 | LLM service (LangChain) | ✅ Done | `workflows/llm_service.py` — Ollama + rule fallback |
+| 7 | Prompts | ✅ Done | `prompts/*.txt` — intent, sentiment, response, summary |
+| — | Response templates | ✅ Done | `utils/response_builder.py`, `check_response_sample.py` |
+| — | Ollama in Docker | ✅ Done | `docker-compose.yml` + `docs/OLLAMA_DOCKER.md` |
+| 8 | Agents | ⏳ **Next** | 7 agents in `agents/` |
+| 9 | Orchestrator | ⏳ Not started | **LangGraph** `workflows/orchestrator.py` |
 | 10 | Main CLI + samples | ⏳ Not started | `main.py`, `tests/sample_emails.json` |
 | 11 | Tests | ⏳ Not started | Pytest for scenarios 1–5 |
-| 12 | Docs + full demo | ⏳ Not started | Architecture, end-to-end |
+| 12 | Interview docs | ✅ Done | `docs/` pack + demo guide |
 
 ---
 
@@ -49,7 +51,7 @@ Build an AI-powered system that:
 |------|---------|
 | `config/settings.yaml` | LLM, APIs, logging, Gmail, **database** (port 5433) |
 | `.env` | Secrets — **not committed** |
-| `.env.example` | Template including `DATABASE_URL` |
+| `.env.example` | Template including `DATABASE_URL`, `OLLAMA_BASE_URL` |
 | `utils/config_loader.py` | Loads YAML + env; builds `database.url` |
 
 **Environment variables:**
@@ -62,6 +64,10 @@ GMAIL_ENABLED=true
 
 # PostgreSQL (must match docker-compose.yml)
 DATABASE_URL=postgresql://banking_user:banking_pass@127.0.0.1:5433/banking_db
+
+# LLM (Ollama — native or Docker on port 11434)
+OLLAMA_BASE_URL=http://localhost:11434
+LLM_MODEL=llama3
 ```
 
 ---
@@ -92,6 +98,7 @@ DATABASE_URL=postgresql://banking_user:banking_pass@127.0.0.1:5433/banking_db
 | `logging_config.py` | `logs/app.log` + `logs/audit.log` |
 | `gmail_reader.py` | IMAP fetch + `diagnose_inbox()` |
 | `config_loader.py` | Central settings |
+| `response_builder.py` | Spec-style reply email (Scenario 5 partial failure) |
 
 ---
 
@@ -129,12 +136,19 @@ DATABASE_URL=postgresql://banking_user:banking_pass@127.0.0.1:5433/banking_db
 
 ### 3.5 Docker (`docker-compose.yml`)
 
-| Setting | Value |
-|---------|--------|
-| Container | `banking_postgres` |
-| Host port | **5433** (avoids conflict with local Postgres on 5432) |
-| User / password / DB | `banking_user` / `banking_pass` / `banking_db` |
-| Init script | `database/seed_data.sql` mounted on first start |
+| Service | Container | Host port | Purpose |
+|---------|-----------|-----------|---------|
+| `postgres` | `banking_postgres` | **5433** | Customer master data |
+| `ollama` | `banking_ollama` | **11434** | LLaMA 3 runtime (no native install) |
+
+**First-time Ollama model pull:**
+
+```powershell
+docker compose up -d ollama
+docker exec banking_ollama ollama pull llama3
+```
+
+See [docs/OLLAMA_DOCKER.md](docs/OLLAMA_DOCKER.md) or `scripts/setup_ollama_docker.ps1`.
 
 ---
 
@@ -145,19 +159,64 @@ DATABASE_URL=postgresql://banking_user:banking_pass@127.0.0.1:5433/banking_db
 | `check_email_read.py` | Preprocess, masking, logging, optional Gmail |
 | `check_unread_emails.py` | Gmail IMAP + UNSEEN/ALL diagnosis |
 | `check_database.py` | PostgreSQL connection + all repository functions |
+| `check_api.py` | Mock banking FastAPI (TestClient fallback) |
+| `check_client.py` | `BankingAPIClient` → APIs |
+| `check_llm.py` | LLM service — Ollama or rule fallback ✅ |
+| `check_response_sample.py` | Scenario 5 style response via APIs + `response_builder` |
 
 ---
 
-### 3.7 Not built yet
+### 3.7 Mock banking APIs (`apis/`) — Step 4 ✅
+
+| File | Purpose |
+|------|---------|
+| `dependencies.py` | Injects SQLAlchemy `Session` per request |
+| `mock_banking.py` | FastAPI app — all core banking endpoints |
+| `client.py` | Async HTTP client for agents |
+
+| Method | Path | Repository |
+|--------|------|------------|
+| GET | `/health` | — |
+| POST | `/api/v1/validate/account` | `validate_account` |
+| POST | `/api/v1/validate/card` | `validate_card` |
+| POST | `/api/v1/account/balance` | `get_account_balance` |
+| POST | `/api/v1/card/transactions` | `get_card_transactions` |
+| POST | `/api/v1/account/statement` | `get_statement` |
+| POST | `/api/v1/customer/report` | `get_customer_report` (bonus) |
+
+---
+
+### 3.8 LLM + prompts — Steps 6–7 ✅
+
+| File | Purpose |
+|------|---------|
+| `workflows/llm_service.py` | LangChain `ChatOllama` + rule-based fallback |
+| `prompts/intent_classification.txt` | Multi-intent + entity JSON |
+| `prompts/sentiment_analysis.txt` | Sentiment + escalation |
+| `prompts/response_generation.txt` | Customer reply draft |
+| `prompts/email_summary.txt` | Short email summary |
+
+| Method | Returns |
+|--------|---------|
+| `understand_email()` | `EmailUnderstanding` |
+| `classify_intents()` | `list[ExtractedRequest]`, summary |
+| `analyze_sentiment()` | `SentimentResult` |
+| `generate_response()` | response text or None |
+
+**Verified:** `python check_llm.py` — passes with Ollama running or rules-only.
+
+Agents (Step 8) and **LangGraph** (Step 9) will call this service.
+
+---
+
+### 3.9 Not built yet
 
 ```
-agents/       ← Step 8
-apis/         ← Step 4 (next)
-prompts/      ← Step 7
-workflows/    ← Step 9
-tests/        ← Step 10–11
-docs/         ← Step 12
-main.py       ← Step 10 (placeholder)
+agents/                    ← Step 8 (next)
+workflows/orchestrator.py  ← Step 9 (LangGraph)
+tests/sample_emails.json   ← Step 10
+tests/test_*.py            ← Step 11
+main.py                    ← Step 10 (placeholder exists)
 ```
 
 ---
@@ -166,38 +225,25 @@ main.py       ← Step 10 (placeholder)
 
 ```
 CustomerEnquiry_AutomationTask/
-├── config/
-│   └── settings.yaml
-├── database/
-│   ├── __init__.py
-│   ├── connection.py
-│   ├── models.py
-│   ├── repository.py
-│   ├── seed_data.sql
-│   └── schema.sql
-├── models/
-│   ├── __init__.py
-│   └── schemas.py
-├── utils/
-│   ├── __init__.py
-│   ├── config_loader.py
-│   ├── email_processor.py
-│   ├── masking.py
-│   ├── logging_config.py
-│   └── gmail_reader.py
+├── config/settings.yaml
+├── database/          # connection, models, repository, seed_data.sql
+├── models/schemas.py
+├── utils/             # config, email, gmail, masking, logging, response_builder
+├── workflows/
+│   ├── llm_service.py
+│   └── __init__.py
+├── prompts/           # 4 prompt templates
+├── apis/              # mock_banking, client, dependencies
+├── docs/              # interview documentation pack
+├── scripts/setup_ollama_docker.ps1
 ├── logs/
-├── check_database.py
-├── check_email_read.py
-├── check_unread_emails.py
-├── docker-compose.yml
-├── main.py
+├── check_*.py         # verification scripts (see §3.6)
+├── docker-compose.yml # postgres + ollama
+├── main.py            # placeholder
 ├── requirements.txt
-├── .env
-├── .env.example
-├── .gitignore
+├── .env / .env.example
 ├── README.md
-├── PROGRESS.md
-└── CustomerEnquiry_AutomationTask.docx
+└── PROGRESS.md
 ```
 
 ---
@@ -212,38 +258,27 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env
-# Edit .env — Gmail + DATABASE_URL
+# Edit .env — Gmail, DATABASE_URL, optional OLLAMA_BASE_URL
 ```
 
-### 5.2 Start PostgreSQL
+### 5.2 Start infrastructure
 
 ```powershell
-docker compose up -d postgres
+docker compose up -d postgres ollama
+docker exec banking_ollama ollama pull llama3   # first time only
 docker compose ps
 ```
 
-### 5.3 Test database (Step 3b)
+### 5.3 Run all verification scripts
 
 ```powershell
 python check_database.py
+python check_api.py
+python check_client.py
+python check_llm.py
+python check_response_sample.py
+python check_unread_emails.py   # if Gmail enabled
 ```
-
-**Expected:** `Connection test: OK` → `Step 3b repository OK`
-
-### 5.4 Test Gmail (Step 3)
-
-```powershell
-python check_unread_emails.py
-```
-
-### 5.5 Troubleshooting database
-
-| Symptom | Fix |
-|---------|-----|
-| `password authentication failed` on port **5432** | Another Postgres on your PC — use port **5433** in `.env` |
-| `Connection refused` on 5433 | `docker compose up -d postgres` |
-| Empty tables | First init only: `docker compose down -v` then `up` (re-seeds) |
-| Wrong Postgres instance | Use `127.0.0.1:5433`, not `localhost:5432` |
 
 ---
 
@@ -251,8 +286,8 @@ python check_unread_emails.py
 
 ```yaml
 # config/settings.yaml
-llm:       # Step 6+
-apis:      # Step 4 — http://127.0.0.1:8000
+llm:       # Ollama URL, model, fallback_to_rules
+apis:      # http://127.0.0.1:8000
 logging:
 email:     # masking digits
 gmail:     # IMAP settings
@@ -263,13 +298,13 @@ database:  # host 127.0.0.1, port 5433
 
 ## 7. Business scenarios — progress
 
-| Scenario | Topic | Data layer | Still needed |
-|----------|--------|------------|--------------|
-| 1 | Balance | ✅ `get_account_balance` | Step 4 API, agents, response |
-| 2 | Card txs | ✅ `get_card_transactions` | Step 4 API, agents, response |
-| 3 | Statement | ✅ `get_statement` | Step 4 API, agents, response |
-| 4 | Multi-intent | ✅ models | Agents + orchestrator |
-| 5 | Partial failure | ✅ validate_* | Step 4 API, agents, response |
+| Scenario | Topic | Data + API | LLM (Step 6) | Agents (8–9) |
+|----------|--------|------------|--------------|--------------|
+| 1 | Balance | ✅ | ✅ classify + rules | ⏳ |
+| 2 | Card txs | ✅ | ✅ | ⏳ |
+| 3 | Statement | ✅ | ✅ | ⏳ |
+| 4 | Multi-intent | ✅ | ✅ multi-intent JSON | ⏳ |
+| 5 | Partial failure | ✅ | ✅ + `response_builder` demo | ⏳ |
 
 ---
 
@@ -280,16 +315,22 @@ Gmail (IMAP)              ✅ Step 3
     ↓
 preprocess_email          ✅ Step 3
     ↓
-Agents + LLM              ⏳ Steps 6–9
+LLMService (LangChain)    ✅ Steps 6–7  ← check_llm.py
     ↓
-FastAPI mock APIs         ⏳ Step 4 (next)
+Agents + LangGraph        ⏳ Steps 8–9
+    ↓
+BankingAPIClient          ✅ Step 5
+    ↓
+FastAPI mock APIs         ✅ Step 4
     ↓
 database/repository.py    ✅ Step 3b
     ↓
-PostgreSQL (Docker :5433) ✅ Step 3b
+PostgreSQL (Docker :5433) ✅
     ↓
-Response + masking        ⏳ Step 8 (masking ✅)
+response_builder / LLM    ✅ (template + optional LLM draft)
 ```
+
+**Ollama:** Docker `banking_ollama` on `:11434` or native install.
 
 ---
 
@@ -300,8 +341,8 @@ Response + masking        ⏳ Step 8 (masking ✅)
 | fastapi, uvicorn | 4 |
 | httpx | 5 |
 | pydantic, python-dotenv, pyyaml | 1–2 |
-| sqlalchemy, psycopg2-binary | 3b ✅ |
-| langchain, langgraph, ollama | 6–9 |
+| sqlalchemy, psycopg2-binary | 3b |
+| langchain, langchain-ollama, langgraph, ollama | 6–9 |
 | pytest | 11 |
 
 ---
@@ -315,54 +356,111 @@ Response + masking        ⏳ Step 8 (masking ✅)
 
 ---
 
-## 11. Next step — Step 4 (Mock banking APIs)
+## 11. How to run Step 4 (Mock banking APIs)
 
-**Goal:** Expose `repository.py` functions as REST APIs (interview spec §4.6).
+**Terminal 1 — database:**
 
-**Create:**
-
-```
-apis/
-├── __init__.py
-├── dependencies.py    # DB session per request
-└── mock_banking.py    # FastAPI app
+```powershell
+docker compose up -d postgres
 ```
 
-**Endpoints:**
+**Terminal 2 — API server:**
 
-| Method | Path | Repository function |
-|--------|------|---------------------|
-| POST | `/api/v1/validate/account` | `validate_account` |
-| POST | `/api/v1/validate/card` | `validate_card` |
-| POST | `/api/v1/account/balance` | `get_account_balance` |
-| POST | `/api/v1/card/transactions` | `get_card_transactions` |
-| POST | `/api/v1/account/statement` | `get_statement` |
-| GET | `/health` | health check |
+```powershell
+uvicorn apis.mock_banking:app --reload --port 8000
+```
 
-**Run (after Step 4 built):**
+- Swagger UI: http://127.0.0.1:8000/docs  
+- Health: http://127.0.0.1:8000/health  
+
+**Terminal 3 — test:**
+
+```powershell
+python check_api.py
+```
+
+---
+
+## 12. How to run Step 5 (API client)
+
+```powershell
+docker compose up -d postgres
+python check_client.py
+```
+
+Optional live HTTP (uvicorn running):
+
+```powershell
+uvicorn apis.mock_banking:app --reload --port 8000
+python check_client.py --live
+```
+
+---
+
+## 13. How to run Step 6–7 (LangChain LLM + prompts)
+
+```powershell
+# Option A — Ollama via Docker (recommended on Windows)
+docker compose up -d ollama
+docker exec banking_ollama ollama pull llama3
+python check_llm.py
+
+# Option B — Native Ollama
+ollama pull llama3
+ollama serve
+python check_llm.py
+```
+
+See [docs/OLLAMA_DOCKER.md](docs/OLLAMA_DOCKER.md).  
+Works **without Ollama** (rule-based fallback for intents/sentiment).
+
+**Scenario 5 response sample (no agents yet):**
 
 ```powershell
 docker compose up -d postgres
 uvicorn apis.mock_banking:app --reload --port 8000
-# Open http://127.0.0.1:8000/docs
+python check_response_sample.py
 ```
-
-Reply **“start step 4”** or **“implement step 4”** when ready.
 
 ---
 
-## 12. Quick command reference
+## 14. Next step — Step 8 (Agents) + Step 9 (LangGraph)
+
+**Goal:** `agents/` modules + `workflows/orchestrator.py` using **LangGraph** `StateGraph`.
+
+Design: [docs/04_AGENT_WORKFLOW_LANGGRAPH.md](docs/04_AGENT_WORKFLOW_LANGGRAPH.md)
+
+Reply **“start step 8”** when ready.
+
+---
+
+## 15. Interview documentation
+
+Full interviewer pack (architecture, LLD, APIs, **LangGraph**, demo):
+
+**[docs/README.md](docs/README.md)** — start with **[docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)**
+
+---
+
+## 16. Quick command reference
 
 ```powershell
 .\venv\Scripts\Activate.ps1
 
-# Database
-docker compose up -d postgres
+# Infrastructure
+docker compose up -d postgres ollama
+docker exec banking_ollama ollama pull llama3
+
+# Verification
 python check_database.py
+python check_api.py
+python check_client.py
+python check_llm.py
+python check_response_sample.py
+
+# APIs (separate terminal)
+uvicorn apis.mock_banking:app --reload --port 8000
 
 # Gmail
 python check_unread_emails.py
-
-# Step 4 (coming next)
-# uvicorn apis.mock_banking:app --reload --port 8000
 ```
