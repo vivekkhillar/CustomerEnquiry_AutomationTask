@@ -12,15 +12,23 @@ CARD_MASKED = re.compile(r"\b\d{4}X{4}\d{4}\b", re.IGNORECASE)
 CARD_NINE_DIGIT = re.compile(r"\b\d{9}\b")
 CARD_LONG = re.compile(r"\b\d{11,16}\b")
 
-# Account number after keywords (captures invalid short IDs like 12345).
+# Account digits immediately after "account" / "for account" (allow 5–20 digits).
 ACCOUNT_NEAR_KEYWORD = re.compile(
-    r"(?:account\s*(?:number|no\.?|#)?|for\s+account)\s*[:\-]?\s*(\d{5,10})\b",
+    r"(?:account\s*(?:number|no\.?|#)?|for\s+account)\s*[:\-]?\s*(\d{5,20})\b",
     re.IGNORECASE,
 )
-ACCOUNT_FOR_NUMBER = re.compile(r"\bfor\s+(\d{5,10})\b", re.IGNORECASE)
+ACCOUNT_PHRASE_FOR = re.compile(
+    r"account\s+(?:details?|information|balance|number)\s+for\s+(\d{5,20})\b",
+    re.IGNORECASE,
+)
+# Card digits after "card" / "for card" (9–16 digits, includes 10-digit test cards).
+CARD_CONTEXT = re.compile(
+    r"(?:credit\s+)?card|for\s+card|card\s+transactions?",
+    re.IGNORECASE,
+)
 # Account on same line or next line after "below account" / "following account".
 ACCOUNT_BELOW = re.compile(
-    r"(?:below|following)\s+account\s*[:\-]?\s*(?:\r?\n\s*)?(\d{5,10})\b",
+    r"(?:below|following)\s+account\s*[:\-]?\s*(?:\r?\n\s*)?(\d{5,20})\b",
     re.IGNORECASE,
 )
 
@@ -47,14 +55,34 @@ def normalize_entity_value(value: str | int | float | None) -> str | None:
     return text
 
 
-# Find account numbers mentioned in the email (10-digit + keyword-adjacent).
+# True if this digit string appears only after a card keyword (not an account).
+def _digits_only_in_card_context(text: str, digits: str) -> bool:
+    normalized = re.sub(r"\s+", "", text).upper()
+    needle = re.sub(r"\s+", "", digits)
+    idx = normalized.find(needle)
+    if idx < 0:
+        return False
+    prefix = text[: max(0, text.upper().find(needle))].lower()
+    account_pos = max(prefix.rfind("account"), prefix.rfind("for account"))
+    card_pos = max(
+        prefix.rfind("card"),
+        prefix.rfind("for card"),
+        prefix.rfind("credit card"),
+    )
+    if card_pos < 0:
+        return False
+    if account_pos < 0:
+        return True
+    return card_pos > account_pos
+
+
+# Find account numbers (keyword-first; skip bare 10-digit runs tied to card context).
 def extract_account_numbers(text: str) -> list[str]:
     found: list[str] = []
-    found.extend(ACCOUNT_10_DIGIT.findall(text))
     for match in ACCOUNT_NEAR_KEYWORD.findall(text):
         if match not in found:
             found.append(match)
-    for match in ACCOUNT_FOR_NUMBER.findall(text):
+    for match in ACCOUNT_PHRASE_FOR.findall(text):
         if match not in found:
             found.append(match)
     for match in ACCOUNT_BELOW.findall(text):
@@ -62,9 +90,15 @@ def extract_account_numbers(text: str) -> list[str]:
             found.append(match)
     if re.search(r"below\s+account|following\s+account", text, re.IGNORECASE):
         for line in text.splitlines():
-            digits = re.match(r"^\s*(\d{10})\s*$", line.strip())
+            digits = re.match(r"^\s*(\d{5,20})\s*$", line.strip())
             if digits and digits.group(1) not in found:
                 found.append(digits.group(1))
+    for match in ACCOUNT_10_DIGIT.findall(text):
+        if match in found:
+            continue
+        if _digits_only_in_card_context(text, match):
+            continue
+        found.append(match)
     return found
 
 
@@ -76,7 +110,11 @@ def extract_statement_period(text: str, default: str = "April 2026") -> str:
 
 CARD_NEAR_KEYWORD = re.compile(
     r"(?:credit\s+)?card\s*(?:number|no\.?|#)?\s*[:\-]?\s*"
-    r"(\d{4}X{4}\d{4}|\d{9}|\d{11,16})\b",
+    r"(\d{4}X{4}\d{4}|\d{9,16})\b",
+    re.IGNORECASE,
+)
+CARD_FOR_KEYWORD = re.compile(
+    r"(?:transactions?\s+)?for\s+(?:credit\s+)?card\s+(\d{9,16})\b",
     re.IGNORECASE,
 )
 
@@ -96,6 +134,9 @@ def extract_card_numbers(text: str, account_numbers: list[str] | None = None) ->
     cards: list[str] = []
     cards.extend(CARD_MASKED.findall(text))
     for match in CARD_NEAR_KEYWORD.findall(text):
+        if match not in accounts_set:
+            cards.append(match)
+    for match in CARD_FOR_KEYWORD.findall(text):
         if match not in accounts_set:
             cards.append(match)
     for pattern in (CARD_NINE_DIGIT, CARD_LONG):
@@ -145,9 +186,22 @@ def align_request_entities(
     if intent in ("balance_enquiry", "statement_request") and not acct and accounts:
         acct = accounts[0]
     if intent == "card_usage" and not card and cards:
-        card = cards[0]
+        card = cards[-1]
 
     return acct, card
+
+
+# Account number the customer named for balance/statement (not the card digits).
+def extract_primary_account(text: str) -> str | None:
+    accounts = extract_account_numbers(text)
+    return accounts[0] if accounts else None
+
+
+# Card number the customer named for card usage.
+def extract_primary_card(text: str) -> str | None:
+    accounts = extract_account_numbers(text)
+    cards = extract_card_numbers(text, accounts)
+    return cards[-1] if cards else None
 
 
 # Align statement period and account from email when LLM omits them.

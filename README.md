@@ -112,6 +112,7 @@ Get-Content scripts\patch_statements_seed.sql | docker exec -i banking_postgres 
 
 | Document | Topic |
 |----------|--------|
+| **[docs/PROJECT_COMPLETE_GUIDE.md](docs/PROJECT_COMPLETE_GUIDE.md)** | **Full project explained — flows, functions, connections (start here)** |
 | **[docs/README.md](docs/README.md)** | Index |
 | **[docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)** | Interview pitch |
 | [docs/07_DEMONSTRATION_GUIDE.md](docs/07_DEMONSTRATION_GUIDE.md) | Live demo |

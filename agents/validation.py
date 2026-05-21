@@ -8,7 +8,6 @@ from agents.base import BaseAgent
 from agents.state import WorkflowState
 from apis.client import BankingAPIClient
 from models.schemas import ExtractedRequest, ValidationResult
-from utils.entity_extraction import extract_account_numbers, extract_card_numbers
 
 
 class ValidationAgent(BaseAgent):
@@ -48,13 +47,6 @@ class ValidationAgent(BaseAgent):
                 schedule("account", req.account_number)
             if req.card_number:
                 schedule("card", req.card_number)
-
-        email_accounts = extract_account_numbers(cleaned_text)
-        email_cards = extract_card_numbers(cleaned_text, email_accounts)
-        for num in email_accounts:
-            schedule("account", num)
-        for num in email_cards:
-            schedule("card", num)
 
         if not tasks:
             return []

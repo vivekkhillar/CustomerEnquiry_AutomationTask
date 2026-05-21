@@ -302,6 +302,7 @@ Ollama (:11434)     ←  llm_service.py (optional; rules fallback)
 
 ## 10. Interview documentation
 
+**[docs/PROJECT_COMPLETE_GUIDE.md](docs/PROJECT_COMPLETE_GUIDE.md)** — **full walkthrough (flows, functions, easy language)**  
 **[docs/README.md](docs/README.md)** — index  
 **[docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)** — 2–3 minute pitch  
 **[docs/07_DEMONSTRATION_GUIDE.md](docs/07_DEMONSTRATION_GUIDE.md)** — live demo script

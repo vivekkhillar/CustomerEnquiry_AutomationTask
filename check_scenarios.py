@@ -233,6 +233,35 @@ def test_scenario_3() -> None:
     print("  OK scenario 3 statement (customer mapped from DB)")
 
 
+def test_account_card_not_swapped() -> None:
+    from utils.entity_extraction import extract_account_numbers, extract_card_numbers
+
+    body = (
+        "Please provide balance for account 112234567890 and "
+        "card transactions for card 9999999999"
+    )
+    accounts = extract_account_numbers(body)
+    cards = extract_card_numbers(body, accounts)
+    assert "112234567890" in accounts, accounts
+    assert "9999999999" in cards, cards
+    assert "9999999999" not in accounts, accounts
+    assert "112234567890" not in cards, cards
+
+    orch = _orchestrator_rules_only()
+    result = orch.process_email(EmailInput(body=body))
+    assert IntentType.BALANCE_INQUIRY in result.intents
+    assert IntentType.CARD_USAGE in result.intents
+    assert_contains(result.response_email, "7890", "9999")
+    assert "not registered" in result.response_email.lower()
+    assert "could not be validated" in result.response_email.lower()
+    # Account line must end with 7890, not card's 9999
+    acct_line = next(
+        l for l in result.response_email.splitlines() if "account number" in l.lower()
+    )
+    assert "7890" in acct_line and "9999" not in acct_line, acct_line
+    print("  OK account/card entities not swapped (1122...7890 vs 9999...9999)")
+
+
 def test_scenario_5() -> None:
     orch = _orchestrator_rules_only()
     email = EmailInput(
@@ -259,6 +288,7 @@ def main() -> None:
         test_scenario_3()
         test_llm_single_intent_supplemented()
         test_scenario_4_multi_intent()
+        test_account_card_not_swapped()
         test_scenario_5()
     except Exception as exc:
         print(f"FAIL: {exc}")

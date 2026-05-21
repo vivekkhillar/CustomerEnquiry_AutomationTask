@@ -245,16 +245,37 @@ def build_response_email(
 
     if show_card_errors:
         lines.append("Credit Card Request:")
-        lines.append(
-            "  The credit card number provided could not be validated. Kindly recheck the "
-            "card details and resend your request."
-        )
+        invalid_card_values = [v.value for v in invalid_cards if v.value]
+        if len(invalid_card_values) == 1:
+            lines.append(
+                f"  The credit card number {mask_card(invalid_card_values[0])} could not be validated. "
+                "Kindly recheck the card details and resend your request."
+            )
+        else:
+            lines.append(
+                "  The credit card number provided could not be validated. Kindly recheck the "
+                "card details and resend your request."
+            )
         lines.append("")
 
     if invalid_accounts:
         lines.append("Account Request:")
+        requested_accounts = {
+            r.account_number
+            for r in extracted_requests
+            if r.intent
+            in (
+                IntentType.BALANCE_INQUIRY,
+                IntentType.STATEMENT_REQUEST,
+            )
+            and r.account_number
+        }
         for v in invalid_accounts:
-            if v.value and v.value in email_accounts:
+            if requested_accounts and v.value not in requested_accounts:
+                continue
+            if v.value and (
+                not requested_accounts or v.value in email_accounts
+            ):
                 lines.append(
                     f"  The account number {mask_account(v.value)} is not registered with our bank. "
                     "Please verify the account details and resend your request."

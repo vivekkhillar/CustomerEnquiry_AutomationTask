@@ -16,8 +16,11 @@ They map directly to **Section 9 — Expected Deliverables**.
 | [07_DEMONSTRATION_GUIDE.md](07_DEMONSTRATION_GUIDE.md) | Demonstration | How to demo scenarios live | ✅ Updated |
 | [OLLAMA_DOCKER.md](OLLAMA_DOCKER.md) | Ollama in Docker | LLaMA without native Ollama install | ✅ Complete |
 | [INTERVIEW_GUIDE.md](INTERVIEW_GUIDE.md) | Quick pitch | 2–3 minute opening narrative | ✅ Updated |
+| **[PROJECT_COMPLETE_GUIDE.md](PROJECT_COMPLETE_GUIDE.md)** | **Full walkthrough** | **Every flow, function order, easy language** | ✅ New |
 
 **Quick reference for daily build status:** [../PROGRESS.md](../PROGRESS.md)
+
+**New to the codebase?** Start here → **[PROJECT_COMPLETE_GUIDE.md](PROJECT_COMPLETE_GUIDE.md)**
 
 **One-page interview pitch:** [INTERVIEW_GUIDE.md](INTERVIEW_GUIDE.md)
 
