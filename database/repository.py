@@ -181,14 +181,15 @@ def get_statement(
     if not stmt or not stmt.account:
         return None
 
+    customer = stmt.account.customer
     return {
+        "account_id": stmt.account.id,
         "account_number": stmt.account.account_number,
+        "customer_id": customer.id if customer else None,
+        "customer_name": customer.full_name if customer else None,
         "period": stmt.period,
         "reference": stmt.reference,
         "download_url": stmt.download_url,
-        "customer_name": (
-            stmt.account.customer.full_name if stmt.account.customer else None
-        ),
     }
 
 

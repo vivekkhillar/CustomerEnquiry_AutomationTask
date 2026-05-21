@@ -19,6 +19,15 @@ from models.schemas import (
     SentimentResult,
     SentimentType,
 )
+from utils.entity_extraction import (
+    align_request_entities,
+    align_statement_request,
+    extract_account_numbers,
+    extract_card_numbers,
+    extract_card_transaction_count,
+    extract_statement_period,
+    normalize_entity_value,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +182,11 @@ class LLMService:
         prompt = self._load_prompt("intent_classification.txt", email_text=email_text)
         data = self._invoke_json(prompt)
         if data and "intents" in data:
-            requests = self._parse_intents(data["intents"])
+            raw = data["intents"]
+            if isinstance(raw, dict):
+                raw = [raw]
+            requests = self._parse_intents(raw, email_text)
+            requests = self._ensure_multi_intents(requests, email_text)
             summary = data.get("summary", "")
             if requests:
                 logger.info("Intents via LangChain: %s", [r.intent.value for r in requests])
@@ -238,22 +251,70 @@ class LLMService:
 
     # Convert LLM JSON intent list into validated ExtractedRequest objects.
     @staticmethod
-    def _parse_intents(raw: list[dict]) -> list[ExtractedRequest]:
+    def _parse_intents(raw: list[dict], email_text: str) -> list[ExtractedRequest]:
         results: list[ExtractedRequest] = []
         for item in raw:
             key = str(item.get("intent", "unknown")).lower().replace(" ", "_")
             intent = _INTENT_ALIASES.get(key, IntentType.UNKNOWN)
+            acct = normalize_entity_value(item.get("account_number"))
+            card = normalize_entity_value(item.get("card_number"))
+            acct, card = align_request_entities(key, acct, card, email_text)
+            period = normalize_entity_value(item.get("statement_period"))
+            if intent == IntentType.STATEMENT_REQUEST:
+                acct, period = align_statement_request(acct, period, email_text)
             results.append(
                 ExtractedRequest(
                     intent=intent,
-                    account_number=item.get("account_number"),
-                    card_number=item.get("card_number"),
-                    statement_period=item.get("statement_period"),
+                    account_number=acct,
+                    card_number=card,
+                    statement_period=period,
                     transaction_count=int(item.get("transaction_count") or 5),
                     confidence=float(item.get("confidence") or 0.8),
                 )
             )
         return results
+
+    # Add missing intents when LLM returns only one but email asks for balance + card (+ statement).
+    @staticmethod
+    def _ensure_multi_intents(
+        requests: list[ExtractedRequest], email_text: str
+    ) -> list[ExtractedRequest]:
+        rule_requests = LLMService._rule_based_intents(email_text)
+        present = {r.intent for r in requests}
+        merged = list(requests)
+
+        for rule in rule_requests:
+            if rule.intent == IntentType.UNKNOWN:
+                continue
+            if rule.intent not in present:
+                merged.append(rule)
+                present.add(rule.intent)
+                logger.info(
+                    "Added missing intent from rules: %s", rule.intent.value
+                )
+                continue
+
+            for i, existing in enumerate(merged):
+                if existing.intent != rule.intent:
+                    continue
+                updates: dict[str, Any] = {}
+                if rule.intent == IntentType.BALANCE_INQUIRY and not existing.account_number:
+                    updates["account_number"] = rule.account_number
+                if rule.intent == IntentType.CARD_USAGE:
+                    if not existing.card_number and rule.card_number:
+                        updates["card_number"] = rule.card_number
+                    if rule.transaction_count != 5:
+                        updates["transaction_count"] = rule.transaction_count
+                if rule.intent == IntentType.STATEMENT_REQUEST:
+                    if not existing.account_number and rule.account_number:
+                        updates["account_number"] = rule.account_number
+                    if rule.statement_period:
+                        updates["statement_period"] = rule.statement_period
+                if updates:
+                    merged[i] = existing.model_copy(update=updates)
+                break
+
+        return merged
 
     # Detect intents via keywords and regex when Ollama is unavailable.
     @staticmethod
@@ -261,12 +322,19 @@ class LLMService:
         text_lower = text.lower()
         requests: list[ExtractedRequest] = []
 
-        accounts = re.findall(r"\b\d{10}\b", text)
-        cards = re.findall(r"\b\d{9,16}\b", text)
-        cards += re.findall(r"\b\d{4}X{4}\d{4}\b", text, re.IGNORECASE)
+        accounts = extract_account_numbers(text)
+        cards = extract_card_numbers(text, accounts)
 
         has_balance = any(
-            k in text_lower for k in ("balance", "account balance", "savings account")
+            k in text_lower
+            for k in (
+                "balance",
+                "account balance",
+                "savings account",
+                "account details",
+                "account information",
+                "account number",
+            )
         )
         has_card = any(
             k in text_lower
@@ -274,24 +342,16 @@ class LLMService:
         )
         has_statement = any(k in text_lower for k in ("statement", "bank statement"))
 
-        period_match = re.search(
-            r"(january|february|march|april|may|june|july|august|"
-            r"september|october|november|december)\s+\d{4}",
-            text_lower,
-        )
-        period = period_match.group(0).title() if period_match else "April 2026"
+        period = extract_statement_period(text)
 
-        count_match = re.search(
-            r"last\s+(\d+)\s+(?:credit\s+card\s+)?transactions?", text_lower
-        )
-        tx_count = int(count_match.group(1)) if count_match else 5
+        card_tx_count = extract_card_transaction_count(text)
 
         if has_balance:
             requests.append(
                 ExtractedRequest(
                     intent=IntentType.BALANCE_INQUIRY,
                     account_number=accounts[0] if accounts else None,
-                    transaction_count=tx_count,
+                    transaction_count=5,
                     confidence=0.9,
                 )
             )
@@ -304,7 +364,7 @@ class LLMService:
                 ExtractedRequest(
                     intent=IntentType.CARD_USAGE,
                     card_number=card_num,
-                    transaction_count=tx_count,
+                    transaction_count=card_tx_count,
                     confidence=0.9,
                 )
             )

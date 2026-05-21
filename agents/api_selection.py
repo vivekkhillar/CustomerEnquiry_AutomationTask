@@ -26,11 +26,23 @@ class APISelectionAgent(BaseAgent):
         validations = state.get("validation_results") or []
         results = asyncio.run(self._execute_all(requests, validations))
         success_count = sum(1 for r in results if r.success)
+        audit_parts = [f"Executed {len(results)} API call(s); {success_count} succeeded"]
+        for r in results:
+            if r.success and r.data and "available_balance" in r.data:
+                audit_parts.append(
+                    f"balance from DB: account={r.data.get('account_number')} "
+                    f"amount={r.data.get('available_balance')} "
+                    f"customer={r.data.get('customer_name')}"
+                )
+            if r.success and r.data and "reference" in r.data:
+                audit_parts.append(
+                    f"statement from DB: account={r.data.get('account_number')} "
+                    f"customer={r.data.get('customer_name')} "
+                    f"period={r.data.get('period')} ref={r.data.get('reference')}"
+                )
         return {
             "api_results": results,
-            "audit_trail": self.audit_message(
-                f"Executed {len(results)} API call(s); {success_count} succeeded"
-            ),
+            "audit_trail": self.audit_message("; ".join(audit_parts)),
         }
 
     def _is_valid(self, entity_type: str, value: str | None, validations: list[ValidationResult]) -> bool:

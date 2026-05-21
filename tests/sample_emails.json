@@ -14,7 +14,7 @@
   "scenario_3_statement": {
     "name": "Scenario 3 — Statement request",
     "subject": "Bank statement",
-    "body": "Kindly send my bank statement for April 2026 for account 1234567890.",
+    "body": "Kindly send my bank statement for April 2026 for below account\n1234567890",
     "sender": "customer@example.com"
   },
   "scenario_4_multi_intent": {

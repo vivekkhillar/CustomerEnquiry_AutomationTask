@@ -1,6 +1,7 @@
 # Low-Level Design (LLD)
 
-**Project:** Customer Enquiry Automation System
+**Project:** Customer Enquiry Automation System  
+**Last updated:** May 2026 — full pipeline implemented
 
 ---
 
@@ -13,10 +14,10 @@ CustomerEnquiry_AutomationTask/
 ├── utils/                     # Cross-cutting utilities
 ├── database/                  # Persistence layer
 ├── apis/                      # Integration layer
-├── agents/                    # LangGraph agent nodes (Step 8 — planned)
-├── workflows/                 # llm_service.py ✅; orchestrator.py (Step 9)
-├── prompts/                   # LLM prompt templates ✅ (Step 7)
-├── tests/                     # Sample emails + pytest (Step 10–11)
+├── agents/                    # 7 LangGraph agent nodes ✅
+├── workflows/                 # llm_service.py + orchestrator.py ✅
+├── prompts/                   # LLM prompt templates ✅
+├── tests/                     # sample_emails.json ✅; pytest optional
 ├── logs/                      # Runtime logs
 └── docs/                      # This documentation
 ```
@@ -77,7 +78,7 @@ All SQL isolated here. FastAPI and future batch jobs call repository **only** vi
 | `validate_card` | SELECT card + customer |
 | `get_account_balance` | SELECT balance |
 | `get_card_transactions` | SELECT transactions ORDER BY date DESC LIMIT n |
-| `get_statement` | JOIN account + statement by period |
+| `get_statement` | JOIN account + statement + customer by account_number + period |
 | `get_customer_report` | Multi-join profile report |
 
 ---
@@ -106,11 +107,14 @@ All SQL isolated here. FastAPI and future batch jobs call repository **only** vi
 | `logging_config` | `setup_logging()`, `get_audit_logger()` | Rotating files |
 | `gmail_reader` | `fetch_emails()`, `diagnose_inbox()` | IMAP SSL |
 | `config_loader` | `load_settings()` | YAML + `.env` override |
-| `response_builder` | `build_response_email()` | Spec Section 12 format; masking |
+| `response_builder` | `build_response_email()` | DB-driven sections; partial failure; template order |
+| `entity_extraction` | `extract_account_numbers()`, `align_request_entities()`, `normalize_entity_value()` | Anti-hallucination; below-account; multi-intent helpers |
+| `gmail_pipeline` | `run_gmail_inbox()` | IMAP → orchestrator → optional SMTP |
+| `gmail_sender` | `send_reply()` | SMTP reply to original sender |
 
 ---
 
-## 6. LLM service (`workflows/llm_service.py`) — ✅ Step 6
+## 6. LLM service (`workflows/llm_service.py`) — ✅
 
 | Method | Output | Prompt file |
 |--------|--------|-------------|
@@ -121,14 +125,30 @@ All SQL isolated here. FastAPI and future batch jobs call repository **only** vi
 
 - **Primary:** LangChain `ChatOllama` → `OLLAMA_BASE_URL` (default `http://localhost:11434`)
 - **Fallback:** Rule-based keywords/regex when Ollama offline (`fallback_to_rules: true`)
-- **Test:** `python check_llm.py`
-- **Ollama Docker:** [OLLAMA_DOCKER.md](OLLAMA_DOCKER.md)
+- **Multi-intent:** `_ensure_multi_intents()` supplements LLM with rule detection when email asks for balance + card
+- **Test:** `python check_llm.py`, `python check_scenarios.py`
 
-Agents (Step 8) call this service — they do not embed prompts directly.
+Agents call this service — they do not embed prompts directly.
 
 ---
 
-## 7. LangGraph workflow state (planned — Step 9)
+## 7. LangGraph agents (`agents/`, `workflows/orchestrator.py`) — ✅
+
+Linear graph: understand → classify_intent → analyze_sentiment → validate → execute_apis → generate_response → audit.
+
+| Agent | Key behaviour |
+|-------|----------------|
+| Intent | Multi-intent list; entities aligned to email text |
+| Validation | Validates all accounts/cards found in email + requests |
+| API Selection | Parallel API calls per intent; skips invalid entities |
+| Response | **Template-first** for card/statement/invalid account; LLM optional for balance-only |
+
+**Entry:** `main.py` → `AgentOrchestrator.process_email()`  
+**API client:** `apis/factory.py` — in-process ASGI (no uvicorn required for CLI)
+
+---
+
+## 8. LangGraph workflow state (`agents/state.py`)
 
 ```python
 class WorkflowState(TypedDict, total=False):
@@ -149,7 +169,7 @@ Each agent: `def run(state: WorkflowState) -> WorkflowState`
 
 ---
 
-## 8. API decision engine (logic)
+## 9. API decision engine (logic)
 
 ```text
 FOR each ExtractedRequest in extracted_requests:
@@ -166,7 +186,7 @@ Invalid entities → no API plan → failure message in response only.
 
 ---
 
-## 9. Sequence diagram — single balance email
+## 10. Sequence diagram — single balance email
 
 ```text
 Customer → Gmail → fetch_emails → EmailInput
@@ -183,7 +203,7 @@ Customer → Gmail → fetch_emails → EmailInput
 
 ---
 
-## 10. Configuration
+## 11. Configuration
 
 | Source | Keys |
 |--------|------|
@@ -194,7 +214,7 @@ Database port **5433** on host avoids conflict with local PostgreSQL on 5432.
 
 ---
 
-## 11. Related documents
+## 12. Related documents
 
 - Architecture → [01_SOLUTION_ARCHITECTURE.md](01_SOLUTION_ARCHITECTURE.md)  
 - LangGraph → [04_AGENT_WORKFLOW_LANGGRAPH.md](04_AGENT_WORKFLOW_LANGGRAPH.md)  

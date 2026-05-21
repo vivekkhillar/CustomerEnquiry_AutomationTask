@@ -1,6 +1,8 @@
 # API Specification — Mock Core Banking
 
-**Implementation status:** ✅ Complete (Step 4). Verified with `python check_api.py`. HTTP client: `apis/client.py` (Step 5).
+**Implementation status:** ✅ Complete. Verified with `python check_api.py`, `check_scenarios.py`. HTTP client: `apis/client.py`; in-process via `apis/factory.py` for `main.py`.
+
+**Last updated:** May 2026
 
 **Base URL:** `http://127.0.0.1:8000`  
 **Format:** JSON REST  
@@ -140,13 +142,10 @@
 {
   "card_number": "4567XXXX8901",
   "customer_name": "John Doe",
-  "transaction_count": 1,
+  "transaction_count": 5,
   "transactions": [
-    {
-      "date": "2026-04-28",
-      "merchant": "Amazon",
-      "amount": 2499.0
-    }
+    { "date": "2026-04-28", "merchant": "Amazon", "amount": 2499.0 },
+    { "date": "2026-04-27", "merchant": "Flipkart", "amount": 1899.0 }
   ]
 }
 ```
@@ -206,7 +205,9 @@
 |--------|--------------|----------------|
 | Account | `1234567890`, `9876543210` | `0000000000` |
 | Card | `4567XXXX8901`, `4567890123456789`, `987654321` | `999999999` |
-| Statement period | `April 2026` (account `1234567890`) | Other periods |
+| Statement period | `April 2026` for `1234567890` or `9876543210` | Other periods |
+
+**DB mapping:** `statements.account_id` → `accounts.id` → `customers.id` — `get_statement()` returns `customer_name`, `account_id`, `customer_id`.
 
 ---
 

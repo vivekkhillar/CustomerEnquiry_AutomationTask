@@ -24,7 +24,10 @@ Rules:
 
 Customer email summary: {summary}
 Sentiment: {sentiment}
-API results: {api_results}
+API results (from database — use these values only, do not invent amounts or account numbers):
+{api_results}
 Validation failures: {validation_failures}
 
-Write the response email body only (plain text, no JSON).
+IMPORTANT: Output ONLY the email body. Start immediately with "Dear Customer,".
+Do NOT write any introduction like "Here is a polite response email" or explanations.
+No JSON, no markdown, no text before or after the email.

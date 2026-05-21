@@ -151,7 +151,7 @@ Each agent in `agents/<name>.py` implements `run()` — mutates and returns stat
 | Sentiment | JSON sentiment + escalation | Keyword lists (urgent, angry, polite) |
 | Validation | No LLM | API only |
 | API Selection | No LLM | Rule-based plan from intents + validation |
-| Response Generation | Full email draft | Jinja-style template from `api_results` |
+| Response Generation | Optional LLM draft (balance-only) | **Template-first** from `response_builder` + DB (`api_results`) |
 | Audit | No LLM | JSON log line |
 
 **Service:** `workflows/llm_service.py` — `ChatOllama(model="llama3")` + prompt files in `prompts/`.
@@ -164,7 +164,13 @@ Each agent in `agents/<name>.py` implements `run()` — mutates and returns stat
 
 > Please share my account balance for account 1234567890 and also send last 3 transactions of my credit card 987654321.
 
-**Intent agent output:**
+**Implementation notes (May 2026):**
+
+- Prompt `intent_classification.txt` requires **multiple objects** in `intents` array when email uses “and also”.
+- If LLM returns only one intent, `LLMService._ensure_multi_intents()` adds missing intents from rule-based detection.
+- Card `transaction_count` parsed via `extract_card_transaction_count()` (e.g. “last 3 transactions” → 3).
+
+**Intent agent output (expected):**
 
 ```json
 {

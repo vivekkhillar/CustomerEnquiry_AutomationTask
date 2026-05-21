@@ -55,8 +55,16 @@ INSERT INTO card_transactions (card_id, txn_date, merchant, amount) VALUES
   (1, '2026-04-25', 'Swiggy', 650.00),
   (1, '2026-04-20', 'Shell Petrol', 3200.00),
   (2, '2026-04-28', 'Amazon', 2499.00),
+  (2, '2026-04-27', 'Flipkart', 1899.00),
+  (2, '2026-04-25', 'Swiggy', 650.00),
+  (2, '2026-04-22', 'Uber', 450.00),
+  (2, '2026-04-18', 'DMart', 3100.00),
   (3, '2026-04-27', 'Flipkart', 5200.00);
 
+-- statements.account_id -> accounts.id -> customers.id
+-- (1) John Doe / 1234567890  (2) Jane Smith / 9876543210
 INSERT INTO statements (account_id, period, reference, download_url) VALUES
   (1, 'April 2026', 'STMT-APR-2026-1234567890',
-   'https://bank.example/statements/STMT-APR-2026-1234567890.pdf');
+   'https://bank.example/statements/STMT-APR-2026-1234567890.pdf'),
+  (2, 'April 2026', 'STMT-APR-2026-9876543210',
+   'https://bank.example/statements/STMT-APR-2026-9876543210.pdf');

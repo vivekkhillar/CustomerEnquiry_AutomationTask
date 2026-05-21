@@ -2,7 +2,7 @@
 
 **Project:** Customer Enquiry Automation System  
 **Classification:** Internal  
-**Version:** 1.0
+**Version:** 1.1 — May 2026 (end-to-end implemented)
 
 ---
 
@@ -35,7 +35,7 @@ Same steps, executed by a **pipeline of specialized AI agents** with audit loggi
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                         CHANNEL LAYER                                    │
-│  Gmail (IMAP)  │  Sample emails (JSON)  │  CLI / main.py (future)       │
+│  Gmail (IMAP/SMTP)  │  Sample emails (JSON)  │  CLI main.py            │
 └────────────────────────────────┬────────────────────────────────────────┘
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -93,7 +93,7 @@ Same steps, executed by a **pipeline of specialized AI agents** with audit loggi
 | LLM framework | LangChain (`langchain-ollama`) | ✅ Step 6 |
 | **Agent framework** | **LangGraph** | ⏳ Step 9 (designed) |
 | HTTP client | httpx (async) | ✅ |
-| Email | IMAP (read), SMTP (optional future) | IMAP ✅ |
+| Email | IMAP (read), SMTP (reply) | ✅ `main.py --gmail --send` |
 | Config | YAML + python-dotenv | ✅ |
 | Deployment | Docker Compose | ✅ Postgres + **Ollama** |
 
@@ -119,7 +119,7 @@ Same steps, executed by a **pipeline of specialized AI agents** with audit loggi
     ├── Docker: banking_postgres (:5433)
     ├── Docker: banking_ollama (:11434)   ← llama3 model inside container
     ├── Uvicorn: mock_banking (:8000)
-    └── Python: check_llm.py, check_*.py, main.py (future)
+    └── Python: main.py, check_scenarios.py, check_*.py
 ```
 
 Ollama setup: [OLLAMA_DOCKER.md](OLLAMA_DOCKER.md)

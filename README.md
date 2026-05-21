@@ -6,44 +6,31 @@ Intelligent email processing and automated customer response for banking enquiri
 
 ---
 
-## Current status
+## Current status (May 2026)
 
 | Phase | Status |
 |-------|--------|
-| Step 1 — Configuration | ✅ Complete |
-| Step 2 — Data models | ✅ Complete |
-| Step 3 — Utils + Gmail IMAP | ✅ Complete |
-| Step 3b — PostgreSQL (Docker) | ✅ Complete |
-| Step 4 — Mock banking APIs | ✅ Complete |
-| Step 5 — API HTTP client | ✅ Complete |
-| Step 6 — LLM (LangChain + Ollama) | ✅ Complete — `check_llm.py` verified |
-| Step 7 — Prompts | ✅ Complete |
-| Ollama via Docker | ✅ Available in `docker-compose.yml` |
-| Response templates (Scenario 5) | ✅ `utils/response_builder.py` |
-| Steps 8–9 — Agents + LangGraph | ✅ Complete |
-| Step 10 — CLI + sample emails | ✅ Complete |
-| Step 11 — pytest | ⏳ Optional |
-| Interview docs (`docs/`) | ✅ Complete |
+| Steps 1–7 — Config, DB, APIs, LLM, prompts | ✅ Complete |
+| Steps 8–9 — 7 agents + LangGraph orchestrator | ✅ Complete |
+| Step 10 — `main.py`, Gmail IMAP/SMTP, sample emails | ✅ Complete |
+| Production hardening — entity extraction, template replies, multi-intent | ✅ Complete |
+| `check_scenarios.py` — fast scenario verification | ✅ Complete |
+| Step 11 — formal pytest | ⏳ Optional |
+| Interview docs (`docs/`) | ✅ Updated |
 
-**Build log and run commands:** [PROGRESS.md](PROGRESS.md)
+**Full build log:** [PROGRESS.md](PROGRESS.md)
 
 ---
 
 ## What works today
 
-- Load settings from `config/settings.yaml` + `.env`
-- Pydantic models for email, intents, sentiment, validation, API results
-- Email text preprocessing and account/card masking
-- Application and audit logging (`logs/`)
-- Gmail inbox fetch via **IMAP** (unread or all, optional sender filter)
-- PostgreSQL customer data via Docker (`database/repository.py`)
-- FastAPI mock banking APIs (`apis/mock_banking.py`)
-- Async API client for agents (`apis/client.py`)
-- **LangChain LLM service** — LLaMA 3 via Ollama with rule-based fallback (`workflows/llm_service.py`)
-- Prompt templates for intent, sentiment, response, summary (`prompts/`)
-- Spec-style customer reply builder for partial-failure emails (`utils/response_builder.py`)
-- **Ollama in Docker** — no native Windows install required ([docs/OLLAMA_DOCKER.md](docs/OLLAMA_DOCKER.md))
-- **LangGraph agent pipeline** — 7 agents, multi-intent, partial failure, audited responses
+- **End-to-end pipeline:** Gmail or sample email → 7 LangGraph agents → mock APIs → professional reply
+- **Multi-intent** (e.g. balance + card in one email) — LLM + rule-based supplement
+- **Partial failure** (valid account + invalid card) — Scenario 5
+- **DB-driven responses** — balance, transactions, statement reference/URL, customer names
+- **Entity safety** — numbers only from email text; LLM `int` JSON coerced; invalid accounts get clear errors
+- **Ollama** (Docker or native) with **rule-based fallback** when offline
+- **Gmail:** `python main.py --gmail --send`
 
 ---
 
@@ -57,78 +44,83 @@ pip install -r requirements.txt
 copy .env.example .env
 # Edit .env — Gmail, DATABASE_URL
 
-# Infrastructure
 docker compose up -d postgres ollama
 docker exec banking_ollama ollama pull llama3
 
-# Verification
-python check_database.py
-python check_api.py
-python check_client.py
-python check_llm.py
-python check_orchestrator.py
+# Fast verification (no Ollama required)
+python check_scenarios.py
 
-# Full pipeline demo (all 5 scenarios)
+# Full sample run
 python main.py
+python main.py --scenario scenario_4_multi_intent
 
-# Gmail: unread → process → reply to same sender
-python process_gmail.py --dry-run
-python process_gmail.py --send
+# Gmail
+python main.py --gmail
+python main.py --gmail --send
+python main.py --gmail --send --mark-read
 
-# Mock APIs (second terminal)
+# Optional: live API server
 uvicorn apis.mock_banking:app --reload --port 8000
-python check_response_sample.py
+```
+
+**Existing Postgres volume?** Apply seed patches if card/statement data is old:
+
+```powershell
+Get-Content scripts\patch_card_seed.sql | docker exec -i banking_postgres psql -U banking_user -d banking_db
+Get-Content scripts\patch_statements_seed.sql | docker exec -i banking_postgres psql -U banking_user -d banking_db
 ```
 
 ---
 
-## Project structure (current)
+## Project structure
 
 ```
-├── apis/              # Mock FastAPI + HTTP client
-├── config/            # settings.yaml
-├── database/          # PostgreSQL repository + seed
-├── docs/              # Interview documentation pack
-├── models/            # Pydantic schemas
-├── prompts/           # LLM prompt templates
-├── scripts/           # setup_ollama_docker.ps1
-├── utils/             # Gmail, masking, logging, response_builder
-├── agents/            # 7 LangGraph agent nodes
-├── workflows/         # llm_service.py + orchestrator.py
-├── tests/             # sample_emails.json
-├── check_*.py         # Step verification scripts
-├── docker-compose.yml # postgres + ollama
-├── main.py            # Step 10 entry (placeholder)
-├── PROGRESS.md
+├── agents/              # 7 LangGraph agent nodes
+├── apis/                # Mock FastAPI + client + in-process factory
+├── config/              # settings.yaml
+├── database/            # PostgreSQL repository + seed_data.sql
+├── docs/                # Interview documentation pack
+├── models/              # Pydantic schemas
+├── prompts/             # LLM prompt templates
+├── scripts/             # Ollama setup + DB patch SQL
+├── utils/               # Gmail, entity_extraction, response_builder, masking
+├── workflows/           # llm_service.py + orchestrator.py
+├── tests/               # sample_emails.json
+├── check_*.py           # Verification scripts
+├── main.py              # Primary CLI entry
+├── process_gmail.py     # Wrapper for --gmail
+├── docker-compose.yml   # postgres + ollama
+├── PROGRESS.md          # Detailed progress & changelog
 └── requirements.txt
 ```
 
 ---
 
-## Documentation
+## Business scenarios
 
-### Interview deliverables
+| # | Sample key | Topic |
+|---|------------|--------|
+| 1 | `scenario_1_balance` | Account balance |
+| 2 | `scenario_2_card` | Last 5 card transactions |
+| 3 | `scenario_3_statement` | Bank statement (incl. "below account") |
+| 4 | `scenario_4_multi_intent` | Balance + card in one email |
+| 5 | `scenario_5_partial_failure` | Valid balance + invalid card |
+
+---
+
+## Documentation
 
 | Document | Topic |
 |----------|--------|
-| **[docs/README.md](docs/README.md)** | Index of all interview docs |
-| **[docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)** | One-page pitch & talking points |
-| [docs/01_SOLUTION_ARCHITECTURE.md](docs/01_SOLUTION_ARCHITECTURE.md) | Solution architecture |
-| [docs/02_LOW_LEVEL_DESIGN.md](docs/02_LOW_LEVEL_DESIGN.md) | Low-level design |
-| [docs/03_API_SPECIFICATION.md](docs/03_API_SPECIFICATION.md) | API specifications |
-| [docs/04_AGENT_WORKFLOW_LANGGRAPH.md](docs/04_AGENT_WORKFLOW_LANGGRAPH.md) | **LangGraph** agent workflow (planned Step 9) |
-| [docs/05_ASSUMPTIONS_AND_LIMITATIONS.md](docs/05_ASSUMPTIONS_AND_LIMITATIONS.md) | Assumptions & limitations |
-| [docs/06_DEVELOPMENT_DELIVERABLES.md](docs/06_DEVELOPMENT_DELIVERABLES.md) | Development deliverables |
-| [docs/07_DEMONSTRATION_GUIDE.md](docs/07_DEMONSTRATION_GUIDE.md) | Live demonstration guide |
-| [docs/OLLAMA_DOCKER.md](docs/OLLAMA_DOCKER.md) | Run Ollama via Docker |
-
-### Build log
-
-- **[PROGRESS.md](PROGRESS.md)** — Step-by-step status and commands
-- **CustomerEnquiry_AutomationTask.docx** — Original interview specification
+| **[docs/README.md](docs/README.md)** | Index |
+| **[docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)** | Interview pitch |
+| [docs/07_DEMONSTRATION_GUIDE.md](docs/07_DEMONSTRATION_GUIDE.md) | Live demo |
+| [docs/04_AGENT_WORKFLOW_LANGGRAPH.md](docs/04_AGENT_WORKFLOW_LANGGRAPH.md) | Agent workflow |
+| [docs/OLLAMA_DOCKER.md](docs/OLLAMA_DOCKER.md) | Ollama in Docker |
+| [PROGRESS.md](PROGRESS.md) | Build log & recent changes |
 
 ---
 
 ## License / use
 
-Internal assessment project. Uses mock banking data only. Do not commit `.env` or real credentials.
+Internal assessment project. Mock banking data only. Do not commit `.env` or real credentials.

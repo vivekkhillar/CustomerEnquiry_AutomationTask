@@ -3,8 +3,9 @@
 Use this if you **cannot** install Ollama natively on Windows.  
 Your Python app still runs on the host; only Ollama runs in Docker.
 
-**Project status:** LLM layer (Step 6) verified with `python check_llm.py` once Ollama is running.  
-**Build log:** [../PROGRESS.md](../PROGRESS.md) · **Index:** [README.md](README.md)
+**Project status:** Full pipeline (Steps 6–10) — Ollama optional; rule fallback + `check_scenarios.py` work without GPU.  
+**Build log:** [../PROGRESS.md](../PROGRESS.md) · **Index:** [README.md](README.md)  
+**Last updated:** May 2026
 
 ---
 
