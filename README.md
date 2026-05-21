@@ -112,9 +112,10 @@ Get-Content scripts\patch_statements_seed.sql | docker exec -i banking_postgres 
 
 | Document | Topic |
 |----------|--------|
-| **[docs/PROJECT_COMPLETE_GUIDE.md](docs/PROJECT_COMPLETE_GUIDE.md)** | **Full project explained — flows, functions, connections (start here)** |
+| **[docs/INTERVIEW_EXPECTED_DELIVERABLES.md](docs/INTERVIEW_EXPECTED_DELIVERABLES.md)** | **Section 9 spec — what to say in the interview** |
+| **[docs/PROJECT_COMPLETE_GUIDE.md](docs/PROJECT_COMPLETE_GUIDE.md)** | Full project explained — flows, functions, connections |
 | **[docs/README.md](docs/README.md)** | Index |
-| **[docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)** | Interview pitch |
+| **[docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)** | Short interview pitch |
 | [docs/07_DEMONSTRATION_GUIDE.md](docs/07_DEMONSTRATION_GUIDE.md) | Live demo |
 | [docs/04_AGENT_WORKFLOW_LANGGRAPH.md](docs/04_AGENT_WORKFLOW_LANGGRAPH.md) | Agent workflow |
 | [docs/OLLAMA_DOCKER.md](docs/OLLAMA_DOCKER.md) | Ollama in Docker |

@@ -7,6 +7,7 @@ They map directly to **Section 9 — Expected Deliverables**.
 
 | Document | Deliverable | Purpose | Status |
 |----------|-------------|---------|--------|
+| **[INTERVIEW_EXPECTED_DELIVERABLES.md](INTERVIEW_EXPECTED_DELIVERABLES.md)** | **Section 9 + demo script** | **How to explain every required deliverable to interviewers** | ✅ New |
 | [01_SOLUTION_ARCHITECTURE.md](01_SOLUTION_ARCHITECTURE.md) | Solution architecture | High-level system design, layers, tech stack | ✅ Updated |
 | [02_LOW_LEVEL_DESIGN.md](02_LOW_LEVEL_DESIGN.md) | Low-level design | Modules, classes, data flow, DB schema | ✅ Updated |
 | [03_API_SPECIFICATION.md](03_API_SPECIFICATION.md) | API specifications | Mock banking REST contracts | ✅ Implemented |
