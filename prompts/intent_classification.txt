@@ -6,10 +6,15 @@ Identify one or more intents from:
 - statement_request (bank statement for a period; account may be on the next line after "below account")
 - unknown
 
-MULTI-INTENT (important):
-- If the customer asks for more than one thing (e.g. balance AND card transactions, often joined by "and also"), return MULTIPLE objects in the "intents" array — one object per intent.
-- Do NOT merge balance and card requests into a single intent object.
-- Use transaction_count from the email for card_usage (e.g. "last 3 transactions" → 3).
+SINGLE vs MULTIPLE intents:
+- Most emails have ONE intent. Return ONE object in the "intents" array unless the customer clearly asks for more than one thing.
+- Return MULTIPLE objects only when the email explicitly requests multiple services (e.g. balance AND card transactions, often joined by "and also").
+- Do NOT return duplicate objects for the same intent.
+- "Please send/provide/share my account balance" is balance_enquiry ONLY — the word "send" does NOT mean statement_request.
+- statement_request requires words like "statement" or "bank statement", not merely "send".
+
+MULTI-INTENT examples (two objects):
+- "balance for account 1234567890 and also last 3 credit card transactions for card 987654321"
 
 CRITICAL RULES:
 - Extract account_number and card_number ONLY if they appear in the email text below.
@@ -20,12 +25,29 @@ CRITICAL RULES:
 Email:
 {email_text}
 
-Return JSON only (use null for missing fields, numbers must be from the email):
+Return JSON only (use null for missing fields, numbers must be from the email).
+
+Single-intent example:
 {{
   "intents": [
     {{
       "intent": "balance_enquiry",
-      "account_number": null,
+      "account_number": "1234567890",
+      "card_number": null,
+      "statement_period": null,
+      "transaction_count": 5,
+      "confidence": 0.95
+    }}
+  ],
+  "summary": "Brief summary of the email"
+}}
+
+Multi-intent example (only when email asks for both):
+{{
+  "intents": [
+    {{
+      "intent": "balance_enquiry",
+      "account_number": "1234567890",
       "card_number": null,
       "statement_period": null,
       "transaction_count": 5,
@@ -34,7 +56,7 @@ Return JSON only (use null for missing fields, numbers must be from the email):
     {{
       "intent": "card_usage",
       "account_number": null,
-      "card_number": null,
+      "card_number": "987654321",
       "statement_period": null,
       "transaction_count": 3,
       "confidence": 0.95

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sys
 
-from models.schemas import EmailInput, IntentType
+from models.schemas import EmailInput, ExtractedRequest, IntentType
 from utils.config_loader import load_settings
 from utils.entity_extraction import align_request_entities, normalize_entity_value
 from workflows.llm_service import LLMService
@@ -171,6 +171,43 @@ def test_llm_single_intent_supplemented() -> None:
     print("  OK LLM single intent supplemented with card_usage")
 
 
+def test_single_balance_send_phrase() -> None:
+    body = "Please send the account balance for 1234567890"
+    llm = LLMService(
+        {"llm": {"fallback_to_rules": True, "provider": "ollama", "base_url": "http://127.0.0.1:1"}}
+    )
+    requests = llm._rule_based_intents(body)
+    assert len(requests) == 1, [r.intent.value for r in requests]
+    assert requests[0].intent == IntentType.BALANCE_INQUIRY
+    assert requests[0].account_number == "1234567890"
+    # Simulate LLM returning balance + spurious statement
+    parsed = llm._parse_intents(
+        [
+            {"intent": "balance_enquiry", "account_number": "1234567890", "confidence": 0.9},
+            {"intent": "statement_request", "account_number": "1234567890", "confidence": 0.8},
+        ],
+        body,
+    )
+    reconciled = llm._reconcile_with_rules(llm._deduplicate_intents(parsed), body)
+    assert len(reconciled) == 1, [r.intent.value for r in reconciled]
+    assert reconciled[0].intent == IntentType.BALANCE_INQUIRY
+    print("  OK single balance ('please send account balance')")
+
+
+def test_deduplicate_duplicate_intents() -> None:
+    llm = LLMService(
+        {"llm": {"fallback_to_rules": True, "provider": "ollama", "base_url": "http://127.0.0.1:1"}}
+    )
+    dupes = [
+        ExtractedRequest(intent=IntentType.BALANCE_INQUIRY, account_number="1234567890", confidence=0.9),
+        ExtractedRequest(intent=IntentType.BALANCE_INQUIRY, account_number="1234567890", confidence=0.85),
+    ]
+    merged = llm._deduplicate_intents(dupes)
+    assert len(merged) == 1
+    assert merged[0].intent == IntentType.BALANCE_INQUIRY
+    print("  OK deduplicate duplicate balance_enquiry")
+
+
 def test_scenario_4_multi_intent() -> None:
     orch = _orchestrator_rules_only()
     body = (
@@ -287,6 +324,8 @@ def main() -> None:
         test_scenario_2()
         test_scenario_3()
         test_llm_single_intent_supplemented()
+        test_single_balance_send_phrase()
+        test_deduplicate_duplicate_intents()
         test_scenario_4_multi_intent()
         test_account_card_not_swapped()
         test_scenario_5()

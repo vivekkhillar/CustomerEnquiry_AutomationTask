@@ -186,7 +186,9 @@ class LLMService:
             if isinstance(raw, dict):
                 raw = [raw]
             requests = self._parse_intents(raw, email_text)
+            requests = self._deduplicate_intents(requests)
             requests = self._ensure_multi_intents(requests, email_text)
+            requests = self._reconcile_with_rules(requests, email_text)
             summary = data.get("summary", "")
             if requests:
                 logger.info("Intents via LangChain: %s", [r.intent.value for r in requests])
@@ -194,7 +196,9 @@ class LLMService:
 
         if self.fallback_to_rules:
             self._log_fallback_once()
-            return self._rule_based_intents(email_text), email_text[:150]
+            return self._deduplicate_intents(
+                self._rule_based_intents(email_text)
+            ), email_text[:150]
 
         return [ExtractedRequest(intent=IntentType.UNKNOWN, confidence=0.3)], ""
 
@@ -274,12 +278,98 @@ class LLMService:
             )
         return results
 
+    # True when the email clearly asks for more than one banking action.
+    @staticmethod
+    def _has_multi_intent_cue(text: str) -> bool:
+        text_lower = text.lower()
+        cues = (
+            "and also",
+            "as well as",
+            "in addition",
+            "additionally",
+            "along with",
+            "plus ",
+            " plus",
+            "both ",
+            "as well",
+        )
+        if any(c in text_lower for c in cues):
+            return True
+        has_balance = any(
+            k in text_lower
+            for k in ("balance", "account balance", "savings account")
+        )
+        has_card = any(
+            k in text_lower
+            for k in ("credit card", "card transaction", "transactions", "card usage")
+        )
+        has_statement = any(k in text_lower for k in ("statement", "bank statement"))
+        kinds = sum([has_balance, has_card, has_statement])
+        return kinds >= 2
+
+    # Merge duplicate intent objects (same intent type) from LLM output.
+    @staticmethod
+    def _deduplicate_intents(
+        requests: list[ExtractedRequest],
+    ) -> list[ExtractedRequest]:
+        by_intent: dict[IntentType, ExtractedRequest] = {}
+        for req in requests:
+            existing = by_intent.get(req.intent)
+            if existing is None:
+                by_intent[req.intent] = req
+                continue
+            updates: dict[str, Any] = {}
+            if not existing.account_number and req.account_number:
+                updates["account_number"] = req.account_number
+            if not existing.card_number and req.card_number:
+                updates["card_number"] = req.card_number
+            if not existing.statement_period and req.statement_period:
+                updates["statement_period"] = req.statement_period
+            if req.confidence > existing.confidence:
+                updates["confidence"] = req.confidence
+            if req.transaction_count != 5 and existing.transaction_count == 5:
+                updates["transaction_count"] = req.transaction_count
+            if updates:
+                by_intent[req.intent] = existing.model_copy(update=updates)
+        return list(by_intent.values())
+
+    # Drop LLM hallucinated extra intents when rules detect a single clear request.
+    @staticmethod
+    def _reconcile_with_rules(
+        requests: list[ExtractedRequest], email_text: str
+    ) -> list[ExtractedRequest]:
+        if not requests:
+            return requests
+        rule_requests = [
+            r
+            for r in LLMService._rule_based_intents(email_text)
+            if r.intent != IntentType.UNKNOWN
+        ]
+        rule_types = {r.intent for r in rule_requests}
+        if len(rule_types) != 1 or LLMService._has_multi_intent_cue(email_text):
+            return requests
+        only_rule = next(iter(rule_types))
+        filtered = [r for r in requests if r.intent == only_rule]
+        if filtered and len(filtered) < len(requests):
+            logger.info(
+                "Reconciled intents to single rule-backed intent: %s",
+                only_rule.value,
+            )
+            return LLMService._deduplicate_intents(filtered)
+        return requests
+
     # Add missing intents when LLM returns only one but email asks for balance + card (+ statement).
     @staticmethod
     def _ensure_multi_intents(
         requests: list[ExtractedRequest], email_text: str
     ) -> list[ExtractedRequest]:
         rule_requests = LLMService._rule_based_intents(email_text)
+        rule_types = {
+            r.intent for r in rule_requests if r.intent != IntentType.UNKNOWN
+        }
+        if len(rule_types) < 2 and not LLMService._has_multi_intent_cue(email_text):
+            return requests
+
         present = {r.intent for r in requests}
         merged = list(requests)
 
@@ -314,7 +404,7 @@ class LLMService:
                     merged[i] = existing.model_copy(update=updates)
                 break
 
-        return merged
+        return LLMService._deduplicate_intents(merged)
 
     # Detect intents via keywords and regex when Ollama is unavailable.
     @staticmethod
@@ -333,7 +423,6 @@ class LLMService:
                 "savings account",
                 "account details",
                 "account information",
-                "account number",
             )
         )
         has_card = any(
