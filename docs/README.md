@@ -7,6 +7,7 @@ They map directly to **Section 9 — Expected Deliverables**.
 
 | Document | Deliverable | Purpose | Status |
 |----------|-------------|---------|--------|
+| **[CustomerEnquiry_Execution_Flow_Interview.docx](CustomerEnquiry_Execution_Flow_Interview.docx)** | **Interview submission (Word)** | **High-level execution flow — print/submit** | ✅ |
 | **[INTERVIEW_EXPECTED_DELIVERABLES.md](INTERVIEW_EXPECTED_DELIVERABLES.md)** | **Section 9 + demo script** | **How to explain every required deliverable to interviewers** | ✅ New |
 | [01_SOLUTION_ARCHITECTURE.md](01_SOLUTION_ARCHITECTURE.md) | Solution architecture | High-level system design, layers, tech stack | ✅ Updated |
 | [02_LOW_LEVEL_DESIGN.md](02_LOW_LEVEL_DESIGN.md) | Low-level design | Modules, classes, data flow, DB schema | ✅ Updated |
