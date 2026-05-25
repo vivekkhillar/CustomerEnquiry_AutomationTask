@@ -2,7 +2,7 @@
 
 Intelligent email processing and automated customer response for banking enquiries (balance, card usage, statements, multi-intent emails).
 
-**Interview stack:** Python · FastAPI · PostgreSQL · LLaMA 3 (Ollama) · LangGraph (agentic AI)
+**stack:** Python · FastAPI · PostgreSQL · LLaMA 3 (Ollama) · LangGraph (agentic AI)
 
 ---
 
@@ -16,8 +16,6 @@ Intelligent email processing and automated customer response for banking enquiri
 | Production hardening — entity extraction, template replies, multi-intent | ✅ Complete |
 | `check_scenarios.py` — fast scenario verification | ✅ Complete |
 | Interview docs (`docs/`) | ✅ Updated |
-
-**Full build log:** [PROGRESS.md](PROGRESS.md)
 
 ---
 
@@ -188,7 +186,7 @@ docker compose up -d postgres
 **Terminal 2** — API server:
 
 ```powershell
-uvicorn apis.mock_banking:app --reload --port 8000
+python -m uvicorn apis.mock_banking:app --reload --port 8000
 ```
 
 Open: http://127.0.0.1:8000/docs
@@ -239,19 +237,6 @@ Details: [docs/PROJECT_COMPLETE_GUIDE.md](docs/PROJECT_COMPLETE_GUIDE.md)
 
 ---
 
-## Troubleshooting
-
-| Problem | Solution |
-|---------|----------|
-| `connection refused` to Postgres | `docker compose up -d postgres`; use port **5433** in `DATABASE_URL` |
-| Only 1 card transaction in reply | Run `scripts/patch_card_seed.sql` (see Step 4) |
-| Gmail: no emails found | Mark test mail **unread**; add sender to `allowed_senders` or set `[]` |
-| Ollama slow / timeout | Use `check_scenarios.py` (rules work without Ollama); or smaller model |
-| `check_orchestrator.py` very slow | Normal with Ollama; prefer `check_scenarios.py` for quick test |
-| Invalid account shows wrong masked digits | Pull latest code (`entity_extraction.py` fixes) |
-
----
-
 ## Seed test data (for manual testing)
 
 | Type | Valid examples | Invalid (for error demos) |
@@ -269,7 +254,6 @@ Details: [docs/PROJECT_COMPLETE_GUIDE.md](docs/PROJECT_COMPLETE_GUIDE.md)
 ├── apis/                # Mock FastAPI + client + in-process factory
 ├── config/              # settings.yaml
 ├── database/            # PostgreSQL repository + seed_data.sql
-├── docs/                # Interview documentation pack
 ├── models/              # Pydantic schemas
 ├── prompts/             # LLM prompt templates
 ├── scripts/             # Ollama setup + DB patch SQL
@@ -280,7 +264,6 @@ Details: [docs/PROJECT_COMPLETE_GUIDE.md](docs/PROJECT_COMPLETE_GUIDE.md)
 ├── main.py              # Primary CLI entry
 ├── process_gmail.py     # Wrapper for --gmail
 ├── docker-compose.yml   # postgres + ollama
-├── PROGRESS.md          # Detailed progress & changelog
 └── requirements.txt
 ```
 
@@ -298,22 +281,9 @@ Details: [docs/PROJECT_COMPLETE_GUIDE.md](docs/PROJECT_COMPLETE_GUIDE.md)
 
 ---
 
-## Documentation
-
-| Document | Topic |
-|----------|--------|
-| **[docs/CustomerEnquiry_Execution_Flow_Interview.docx](docs/CustomerEnquiry_Execution_Flow_Interview.docx)** | **Word doc — high-level execution flow (submit in interview)** |
-| **[docs/INTERVIEW_EXPECTED_DELIVERABLES.md](docs/INTERVIEW_EXPECTED_DELIVERABLES.md)** | **Section 9 spec — what to say in the interview** |
-| **[docs/PROJECT_COMPLETE_GUIDE.md](docs/PROJECT_COMPLETE_GUIDE.md)** | Full project explained — flows, functions, connections |
-| **[docs/README.md](docs/README.md)** | Index |
-| **[docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)** | Short interview pitch |
-| [docs/07_DEMONSTRATION_GUIDE.md](docs/07_DEMONSTRATION_GUIDE.md) | Live demo |
-| [docs/04_AGENT_WORKFLOW_LANGGRAPH.md](docs/04_AGENT_WORKFLOW_LANGGRAPH.md) | Agent workflow |
-| [docs/OLLAMA_DOCKER.md](docs/OLLAMA_DOCKER.md) | Ollama in Docker |
-| [PROGRESS.md](PROGRESS.md) | Build log & recent changes |
-
----
-
 ## License / use
 
 Internal assessment project. Mock banking data only. Do not commit `.env` or real credentials.
+
+
+Date 23-05-2026

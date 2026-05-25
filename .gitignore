@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 logs/*.log
+
+# Local documentation and progress — keep out of GitHub
+docs/
+PROGRESS.md

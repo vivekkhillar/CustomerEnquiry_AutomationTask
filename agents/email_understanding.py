@@ -18,10 +18,15 @@ class EmailUnderstandingAgent(BaseAgent):
 
     def run(self, state: WorkflowState) -> dict:
         email = state["email"]
+
+        # Preprocess the email
         cleaned, _ = preprocess_email(email.subject, email.body)
+
+        # invoke the LLM to understand the Email body
         understanding = self.llm.understand_email(
             email.subject, email.body, cleaned
         )
+        
         email_id = email.message_id or str(uuid.uuid4())[:8]
         return {
             "email_id": email_id,
