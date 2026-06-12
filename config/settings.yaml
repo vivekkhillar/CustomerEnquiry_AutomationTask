@@ -1,6 +1,6 @@
 llm:
   provider: ollama
-  model: llama3
+  model: banking-intent-classifier
   base_url: http://localhost:11434
   temperature: 0.2
   fallback_to_rules: true

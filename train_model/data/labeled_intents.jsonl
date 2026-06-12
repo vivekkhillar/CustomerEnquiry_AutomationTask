@@ -1,0 +1,21 @@
+{"email": "Please provide my savings account balance for account number 1234567890.", "intent": "balance_enquiry"}
+{"email": "What is the available balance on account 9876543210?", "intent": "balance_enquiry"}
+{"email": "Kindly share my account balance for 1234567890.", "intent": "balance_enquiry"}
+{"email": "I need to know how much money is in my account 1234567890.", "intent": "balance_enquiry"}
+{"email": "Can you tell me the current balance for account number 1234567890?", "intent": "balance_enquiry"}
+{"email": "Please send my account balance details for 9876543210.", "intent": "balance_enquiry"}
+{"email": "Show me the balance enquiry for savings account 1234567890.", "intent": "balance_enquiry"}
+{"email": "What funds are available in account 1234567890 right now?", "intent": "balance_enquiry"}
+{"email": "Please share my last 5 credit card transactions for card 4567XXXX8901.", "intent": "card_usage"}
+{"email": "Show last 3 transactions on my credit card 987654321.", "intent": "card_usage"}
+{"email": "I want my credit card transaction history for card 4567XXXX8901.", "intent": "card_usage"}
+{"email": "Please provide recent card usage for card number 987654321.", "intent": "card_usage"}
+{"email": "Can you list the last 10 credit card transactions for 4567XXXX8901?", "intent": "card_usage"}
+{"email": "Send me transaction history for my card ending 8901.", "intent": "card_usage"}
+{"email": "What were my recent purchases on credit card 987654321?", "intent": "card_usage"}
+{"email": "Display card transactions for the past week on card 4567XXXX8901.", "intent": "card_usage"}
+{"email": "Kindly send my bank statement for April 2026 for account 1234567890.", "intent": "statement_request"}
+{"email": "I need my bank statement for March 2026 for account 9876543210.", "intent": "statement_request"}
+{"email": "Please email my statement for April 2026 below account 1234567890.", "intent": "statement_request"}
+{"email": "Hello, I have a general question about your branch timings.", "intent": "unknown"}
+{"email": "Please share my account balance for account 1234567890 and also send last 3 transactions of my credit card 987654321.", "intent": "balance_enquiry", "secondary_intent": "card_usage", "note": "multi-intent sample — primary label for single-label training"}

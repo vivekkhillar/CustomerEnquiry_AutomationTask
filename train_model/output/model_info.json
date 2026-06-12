@@ -1,0 +1,18 @@
+{
+  "model_name": "banking-intent-classifier",
+  "base_model": "llama3",
+  "created_at": "2026-06-12T19:29:45.247357+00:00",
+  "training_rows": 21,
+  "label_counts": {
+    "balance_enquiry": 9,
+    "card_usage": 8,
+    "statement_request": 3,
+    "unknown": 1
+  },
+  "modelfile_path": "output\\Modelfile",
+  "usage": {
+    "ollama_run": "ollama run banking-intent-classifier",
+    "test_script": "python train_model/scripts/test_model.py --email \"YOUR EMAIL TEXT\"",
+    "integrate_later": "Set llm.model in config/settings.yaml to this model_name when ready."
+  }
+}

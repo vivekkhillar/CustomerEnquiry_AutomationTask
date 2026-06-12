@@ -1,0 +1,25 @@
+# Intent classifier training config (train_model folder only)
+
+base_model: llama3
+output_model_name: banking-intent-classifier
+ollama_base_url: http://localhost:11434
+
+# When `ollama` CLI is not on PATH (Windows + Docker), train.py uses docker exec
+ollama_docker_container: banking_ollama
+
+# Where artifacts are written after train.py
+output_dir: output
+
+# Allowed intent labels (must match models/schemas.py IntentType values)
+labels:
+  - balance_enquiry      # balance inquiry
+  - card_usage           # credit card transaction history
+  - statement_request
+  - unknown
+
+# Modelfile generation
+temperature: 0.1
+max_training_examples: 50   # cap examples embedded in Modelfile (keep file reasonable)
+
+# JSON response shape the model should learn
+response_format: json_intent

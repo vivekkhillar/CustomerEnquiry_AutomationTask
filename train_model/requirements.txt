@@ -1,0 +1,3 @@
+# Install only for train_model (optional — main project already has httpx + pyyaml)
+httpx>=0.27.0
+pyyaml>=6.0
