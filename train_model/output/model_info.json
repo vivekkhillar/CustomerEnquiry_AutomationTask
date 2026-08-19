@@ -1,13 +1,14 @@
 {
   "model_name": "banking-intent-classifier",
-  "base_model": "llama3",
-  "created_at": "2026-06-12T19:29:45.247357+00:00",
-  "training_rows": 21,
+  "base_model": "phi3:mini",
+  "created_at": "2026-08-19T04:24:43.432193+00:00",
+  "training_rows": 22,
   "label_counts": {
     "balance_enquiry": 9,
     "card_usage": 8,
     "statement_request": 3,
-    "unknown": 1
+    "unknown": 1,
+    "refund_request": 1
   },
   "modelfile_path": "output\\Modelfile",
   "usage": {

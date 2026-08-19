@@ -44,6 +44,8 @@ _INTENT_ALIASES = {
     "statement_request": IntentType.STATEMENT_REQUEST,
     "statement": IntentType.STATEMENT_REQUEST,
     "unknown": IntentType.UNKNOWN,
+    "refund_request": IntentType.REFUND_REQUEST,
+    "refund_processing": IntentType.REFUND_PROCESSING,
 }
 
 

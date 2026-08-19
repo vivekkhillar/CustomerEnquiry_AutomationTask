@@ -13,6 +13,8 @@ class IntentType(str, Enum):
     CARD_USAGE = 'card_usage'
     STATEMENT_REQUEST = 'statement_request'
     UNKNOWN = 'unknown'
+    REFUND_REQUEST = 'refund_request'
+    REFUND_PROCESSING = 'refund_processing'
 
 
 # Customer email tone used for response wording and escalation.

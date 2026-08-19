@@ -1,6 +1,6 @@
 # Intent classifier training config (train_model folder only)
 
-base_model: llama3
+base_model: phi3:mini
 output_model_name: banking-intent-classifier
 ollama_base_url: http://localhost:11434
 
@@ -16,6 +16,8 @@ labels:
   - card_usage           # credit card transaction history
   - statement_request
   - unknown
+  - refund_request
+  - refund_processing
 
 # Modelfile generation
 temperature: 0.1

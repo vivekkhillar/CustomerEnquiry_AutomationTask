@@ -14,6 +14,8 @@ Classify the customer email into exactly ONE primary intent:
 - card_usage — customer asks for credit card transactions or transaction history
 - statement_request — customer asks for a bank statement for a period
 - unknown — not a balance, card, or statement request
+- refund_request — customer asks for a refund for a product or service
+- refund_processing — customer asks for information to process a refund
 
 Return ONLY valid JSON in this shape (no markdown, no extra text):
 {
@@ -27,6 +29,8 @@ Rules:
 - "transactions", "card usage", "credit card history", "last N transactions" → card_usage
 - "bank statement", "statement for April" → statement_request
 - If the email asks for BOTH balance and card transactions, set intent to balance_enquiry and mention the second request in reason.
+- If the email asks for a refund, set intent to refund_request and mention the product or service in reason.
+- If the email asks for information to process a refund, set intent to refund_processing and mention the product or service in reason.
 """
 
 
@@ -36,6 +40,8 @@ def _assistant_json(intent: str, reason: str | None = None) -> str:
         "card_usage": "Customer requested credit card transaction history.",
         "statement_request": "Customer requested a bank statement.",
         "unknown": "Email is not a standard banking data request.",
+        "refund_request": "Customer requested a refund for a product or service.",
+        "refund_processing": "Customer requested information to process a refund.",
     }
     payload = {
         "intent": intent,

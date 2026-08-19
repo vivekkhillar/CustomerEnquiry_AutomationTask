@@ -25,7 +25,7 @@ The saved model lives **inside Ollama** (same as `llama3`). Your app will use it
 | `card_usage` | Credit card **transaction history** |
 | `statement_request` | Bank statement |
 | `unknown` | Other |
-
+| `refund_request` | Other 
 ---
 
 ## Prerequisites

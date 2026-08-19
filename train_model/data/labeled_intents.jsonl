@@ -19,3 +19,4 @@
 {"email": "Please email my statement for April 2026 below account 1234567890.", "intent": "statement_request"}
 {"email": "Hello, I have a general question about your branch timings.", "intent": "unknown"}
 {"email": "Please share my account balance for account 1234567890 and also send last 3 transactions of my credit card 987654321.", "intent": "balance_enquiry", "secondary_intent": "card_usage", "note": "multi-intent sample — primary label for single-label training"}
+{"email": "I would like to request a refund for my recent order. The product did not meet my expectations please let me know what information you need from me to process the refund", "intent": "refund_request", "secondary_intent": "refund_processing", "note": "multi-intent sample — primary label for single-label training"}

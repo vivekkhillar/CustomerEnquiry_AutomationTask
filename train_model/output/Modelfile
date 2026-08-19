@@ -1,4 +1,4 @@
-FROM llama3
+FROM phi3:mini
 
 PARAMETER temperature 0.1
 
@@ -10,6 +10,8 @@ Classify the customer email into exactly ONE primary intent:
 - card_usage — customer asks for credit card transactions or transaction history
 - statement_request — customer asks for a bank statement for a period
 - unknown — not a balance, card, or statement request
+- refund_request — customer asks for a refund for a product or service
+- refund_processing — customer asks for information to process a refund
 
 Return ONLY valid JSON in this shape (no markdown, no extra text):
 {
@@ -23,6 +25,8 @@ Rules:
 - "transactions", "card usage", "credit card history", "last N transactions" → card_usage
 - "bank statement", "statement for April" → statement_request
 - If the email asks for BOTH balance and card transactions, set intent to balance_enquiry and mention the second request in reason.
+- If the email asks for a refund, set intent to refund_request and mention the product or service in reason.
+- If the email asks for information to process a refund, set intent to refund_processing and mention the product or service in reason.
 """
 
 MESSAGE user """
@@ -170,4 +174,11 @@ Please share my account balance for account 1234567890 and also send last 3 tran
 """
 MESSAGE assistant """
 {"intent": "balance_enquiry", "confidence": 0.95, "reason": "multi-intent sample — primary label for single-label training"}
+"""
+
+MESSAGE user """
+I would like to request a refund for my recent order. The product did not meet my expectations please let me know what information you need from me to process the refund
+"""
+MESSAGE assistant """
+{"intent": "refund_request", "confidence": 0.95, "reason": "multi-intent sample — primary label for single-label training"}
 """
